@@ -188,15 +188,15 @@ escuro e claro, sem texto ilegível e sem azul remanescente como cor primária.
 
 ## 8. Estrutura no servidor (padrão Ânima)
 
-Os servidores da Ânima seguem uma convenção única para stacks Docker. O DeskcommCRM usa o nome de
-app **`deskcomm`** (= `COMPOSE_PROJECT_NAME`):
+Os servidores da Ânima seguem uma convenção única para stacks Docker. O Ânima Hub (fork do DeskcommCRM) usa o nome de
+app **`anima-hub`** (= `COMPOSE_PROJECT_NAME`):
 
 | Pasta | Conteúdo |
 |---|---|
-| `/srv/stacks/deskcomm/` | Pasta principal: `docker-compose.*.yml`, `Makefile`, `.env`, configs (Caddyfile, asterisk) |
-| `/srv/storage/deskcomm/` | Arquivos (mídias e uploads que não ficam no Supabase Storage) |
-| `/srv/appdata/deskcomm/<serviço>/` | Dados que não são arquivos, um diretório por serviço (`waha`, `redis`, `wacalls`, `asterisk`…) |
-| `/srv/backups/deskcomm/` | Backups (banco, volumes e `.env`) |
+| `/srv/stacks/anima-hub/` | Pasta principal: `docker-compose.*.yml`, `Makefile`, `.env`, configs (Caddyfile, asterisk) |
+| `/srv/storage/anima-hub/` | Arquivos (mídias e uploads que não ficam no Supabase Storage) |
+| `/srv/appdata/anima-hub/<serviço>/` | Dados que não são arquivos, um diretório por serviço (`waha`, `redis`, `wacalls`, `asterisk`…) |
+| `/srv/backups/anima-hub/` | Backups (banco, volumes e `.env`) |
 
 Regras:
 
@@ -206,17 +206,17 @@ Regras:
   `PROXY_NETWORK_APP_IP` fixo; o Caddy do projeto **não** sobe nesse cenário.
 - **Volumes:** o `docker-compose.prod.yml` do upstream usa volumes nomeados. Não o edite: crie o
   override `docker-compose.anima.yml` que redireciona cada volume para a pasta correspondente em
-  `/srv/appdata/deskcomm/<serviço>/` (volume local com `driver_opts` de bind) e define o mapeamento
+  `/srv/appdata/anima-hub/<serviço>/` (volume local com `driver_opts` de bind) e define o mapeamento
   de `/srv/storage` e `/srv/backups`.
 - **Nomes de container:** no override, `container_name: '${COMPOSE_PROJECT_NAME}-<serviço>'`
-  (ex.: `deskcomm-app`, `deskcomm-worker`, `deskcomm-waha`).
+  (ex.: `anima-hub-app`, `anima-hub-worker`, `anima-hub-waha`).
 - **Comando de subida padrão:**
-  `docker compose -p deskcomm -f docker-compose.prod.yml -f docker-compose.npm.yml -f docker-compose.anima.yml --env-file .env up -d`
+  `docker compose -p anima-hub -f docker-compose.prod.yml -f docker-compose.npm.yml -f docker-compose.anima.yml --env-file .env up -d`
   (o Makefile encapsula isso; ninguém deve precisar digitar).
 - **E-mail:** SMTP via **Resend** (`RESEND_API_KEY`, `RESEND_FROM_EMAIL` de domínio verificado).
 - **Supabase:** documente a escolha (Supabase Cloud ou self-hosted no mesmo servidor). Se for
-  self-hosted, os dados do Postgres vão em `/srv/appdata/deskcomm/supabase-db/` e o storage em
-  `/srv/storage/deskcomm/`.
+  self-hosted, os dados do Postgres vão em `/srv/appdata/anima-hub/supabase-db/` e o storage em
+  `/srv/storage/anima-hub/`.
 - **Recursos:** meça o consumo real do stack (app, worker, WAHA, Redis, scheduler e opcionais) e
   documente o mínimo recomendado em `docs/anima/README.md` antes do primeiro deploy.
 - Todo caminho, rede ou nome acima vem de variáveis no `.env` (com padrão em `.env.anima.example`),
@@ -230,7 +230,7 @@ procedimento documentado deve ter um alvo; ninguém deve precisar decorar comand
 Requisitos:
 
 - `make help` é o alvo padrão e lista todos os alvos com uma linha de descrição cada.
-- Variáveis lidas do `.env` com padrões sensatos: `APP=deskcomm`, `STACK_DIR=/srv/stacks/$(APP)`,
+- Variáveis lidas do `.env` com padrões sensatos: `APP=anima-hub`, `STACK_DIR=/srv/stacks/$(APP)`,
   `APPDATA_DIR=/srv/appdata/$(APP)`, `STORAGE_DIR=/srv/storage/$(APP)`,
   `BACKUP_DIR=/srv/backups/$(APP)`, `IMAGE` (imagem Ânima), `TAG`.
 - Alvos destrutivos (`down-v`, `restore`, `rollback`) pedem confirmação, a menos que `YES=1`.
@@ -257,7 +257,7 @@ Alvos mínimos:
 | `deploy` | Backup → `build` da `TAG` → pull de worker/scheduler → `up -d` → healthcheck → rollback se falhar |
 | `update` | Mesmo fluxo do `deploy` para uma nova versão do fork, registrando a versão anterior |
 | `rollback` | Volta para a imagem anterior registrada |
-| `backup` / `restore` | Backup e restauração em `/srv/backups/deskcomm/` |
+| `backup` / `restore` | Backup e restauração em `/srv/backups/anima-hub/` |
 | `health` | Healthcheck do app e dos serviços |
 | `brand-emails` | Reaplica a marca nos e-mails de acesso (`marca-emails.sh`) |
 | `sync-upstream` | `TAG=vX.Y.Z`: busca o upstream, cria `sync/vX.Y.Z` e faz o merge da tag (seção 5) |

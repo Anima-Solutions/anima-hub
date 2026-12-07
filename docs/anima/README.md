@@ -186,7 +186,7 @@ O ponto de partida é o kit do upstream (`hostgator-setup-kit/`), operado pelo `
 Comando de subida (é o que o `make up` roda; `make config` mostra o resultado combinado):
 
 ```bash
-docker compose -p deskcomm \
+docker compose -p anima-hub \
   -f docker-compose.prod.yml -f docker-compose.single-server.yml \
   -f docker-compose.npm.yml -f docker-compose.anima.yml \
   --env-file .env up -d
@@ -205,12 +205,12 @@ sudo mkdir -p /srv/stacks && sudo chown "$USER" /srv/stacks
 ssh-keygen -t ed25519 -f ~/.ssh/anima-hub-deploy -N '' -C 'deploy anima-hub'
 cat ~/.ssh/anima-hub-deploy.pub      # cole em Deploy keys
 git clone -c core.sshCommand='ssh -i ~/.ssh/anima-hub-deploy' \
-  git@github.com:Anima-Solutions/anima-hub.git /srv/stacks/deskcomm
-cd /srv/stacks/deskcomm
+  git@github.com:Anima-Solutions/anima-hub.git /srv/stacks/anima-hub
+cd /srv/stacks/anima-hub
 
 # 2. Pastas, volumes, .env e arquivo do token
-sudo mkdir -p /srv/appdata/deskcomm /srv/storage/deskcomm /srv/backups/deskcomm
-sudo chown -R "$USER" /srv/appdata/deskcomm /srv/storage/deskcomm /srv/backups/deskcomm
+sudo mkdir -p /srv/appdata/anima-hub /srv/storage/anima-hub /srv/backups/anima-hub
+sudo chown -R "$USER" /srv/appdata/anima-hub /srv/storage/anima-hub /srv/backups/anima-hub
 make setup
 #    edite o .env: DOMAIN, PROXY_NETWORK_APP_IP (livre na sub-rede que o setup mostra),
 #    RESEND_API_KEY, RESEND_FROM_EMAIL
@@ -239,8 +239,8 @@ pela imagem Ânima.
 
 | Caminho (*Custom locations*) | Encaminhar para |
 |---|---|
-| `/` (o Proxy Host em si) | `http://deskcomm-app:3000` (ou `PROXY_NETWORK_APP_IP:3000`) |
-| `/auth/v1`, `/rest/v1`, `/realtime/v1`, `/storage/v1`, `/functions/v1`, `/graphql/v1` | `http://deskcomm-supabase-gw:8000` |
+| `/` (o Proxy Host em si) | `http://anima-hub-app:3000` (ou `PROXY_NETWORK_APP_IP:3000`) |
+| `/auth/v1`, `/rest/v1`, `/realtime/v1`, `/storage/v1`, `/functions/v1`, `/graphql/v1` | `http://anima-hub-supabase-gw:8000` |
 | `/api/v1/webhooks/waha` | nenhum: aba *Advanced* da location com `return 403;` |
 
 O 403 reproduz o `Caddyfile.single-server` do kit: o webhook global do WAHA só pode chegar pela
@@ -256,21 +256,21 @@ respondeu foi o app.
 O `make server-install` chama `hostgator-setup-kit/install-single-server.sh` com
 `REVERSE_PROXY=npm`. Ele roda o instalador oficial do Supabase (versão fixa em `SUPABASE_REF`,
 com checagem SHA-256) em `.runtime/supabase/` e liga o CRM e o Supabase por uma rede privada
-(`deskcomm_supabase`).
+(`anima-hub_supabase`).
 
 Onde ficam os dados do Supabase (**diverge do AGENTS.anima.md §8**; divergência aceita pelo responsável
 pelo fork em 2026-11-26):
 
 | Dado | Pasta |
 |---|---|
-| Postgres | `/srv/stacks/deskcomm/.runtime/supabase/volumes/db/data` |
-| Storage (bucket `whatsapp-media` e demais) | `/srv/stacks/deskcomm/.runtime/supabase/volumes/storage` |
-| Chaves geradas (`.runtime/supabase/.env`, `admin-credentials`) | `/srv/stacks/deskcomm/.runtime/` (permissão `700`) |
+| Postgres | `/srv/stacks/anima-hub/.runtime/supabase/volumes/db/data` |
+| Storage (bucket `whatsapp-media` e demais) | `/srv/stacks/anima-hub/.runtime/supabase/volumes/storage` |
+| Chaves geradas (`.runtime/supabase/.env`, `admin-credentials`) | `/srv/stacks/anima-hub/.runtime/` (permissão `700`) |
 
 O instalador oficial do Supabase recusa uma pasta de projeto que já exista (nem um link simbólico
 serve), e o kit lê esses caminhos fixos no backup e no restore. Movê-los para `/srv/appdata` e
 `/srv/storage` exigiria mudar o kit do upstream. O `make backup` leva o banco, os anexos e os dois
-`.env` para `/srv/backups/deskcomm/`.
+`.env` para `/srv/backups/anima-hub/`.
 
 ### 4.2 Recursos
 
@@ -454,8 +454,8 @@ A marca mora **no banco**, não na imagem. O `.env` é só a semente:
 | Tela ilegível depois de um CSS personalizado | CSS do administrador sobrescrevendo tokens | Abrir a página com `?sem_css=1` para desligá-lo e corrigir em `/admin/marca` |
 | `network anima_proxymanager_shared_network declared as external, but could not be found` | O stack do NPM não criou a rede, ou ela tem outro nome | `docker network ls`; ajustar `PROXY_NETWORK_NAME` |
 | Domínio responde `502` depois de um deploy | `PROXY_NETWORK_APP_IP` diferente do IP do Proxy Host | Alinhar o `.env` com o Proxy Host do NPM |
-| `external volume "deskcomm_waha-data" not found` | `make setup` não rodou | `make setup` (cria os volumes ligados às pastas) |
-| Serviços não sobem com bind em `/srv/...` | Pasta ausente ou dono errado | `make setup`; conferir `ls -ld /srv/appdata/deskcomm/*` |
+| `external volume "anima-hub_waha-data" not found` | `make setup` não rodou | `make setup` (cria os volumes ligados às pastas) |
+| Serviços não sobem com bind em `/srv/...` | Pasta ausente ou dono errado | `make setup`; conferir `ls -ld /srv/appdata/anima-hub/*` |
 | Login não entra e o log do app mostra `TypeError: fetch failed` | `SUPABASE_SERVER_URL` ausente no `.env` (instalação anterior a esta correção) | Acrescentar `SUPABASE_SERVER_URL=http://supabase-envoy:8000` e `make up`. O `make health` acusa |
 | Build falha com `ERR_INVALID_CHAR` no header `authorization` | Quebra de linha ou espaço no arquivo do token | O `make build` já limpa; em versão antiga, regravar `.runtime/npm-token` numa linha só |
 | `/auth/v1` responde `502`, login não entra | Gateway do Supabase fora da rede do NPM (Supabase recriado) | `make supabase-proxy` |
@@ -469,15 +469,15 @@ em [`PATCHES.md`](PATCHES.md), com o motivo e a forma de reaplicar depois de um 
 
 ## 11. Estrutura no servidor
 
-Nome do app = `COMPOSE_PROJECT_NAME` = **`deskcomm`**. Todos os caminhos, a rede e os nomes vêm do
+Nome do app = `COMPOSE_PROJECT_NAME` = **`anima-hub`**. Todos os caminhos, a rede e os nomes vêm do
 `.env`, com padrão no [`.env.anima.example`](../../.env.anima.example).
 
 | Pasta | Conteúdo |
 |---|---|
-| `/srv/stacks/deskcomm/` | Checkout do fork: compose files, `Makefile`, `.env`, `.runtime/` (Supabase, token do DS, credenciais iniciais) |
-| `/srv/storage/deskcomm/` | Arquivos: mídias do WAHA (`waha-media/`) |
-| `/srv/appdata/deskcomm/<serviço>/` | Dados de cada serviço que não são arquivo |
-| `/srv/backups/deskcomm/` | Backups: `db-*.sql.gz`, `waha-*.tgz`, `storage-*.tgz`, `env-*`, `supabase-env-*` |
+| `/srv/stacks/anima-hub/` | Checkout do fork: compose files, `Makefile`, `.env`, `.runtime/` (Supabase, token do DS, credenciais iniciais) |
+| `/srv/storage/anima-hub/` | Arquivos: mídias do WAHA (`waha-media/`) |
+| `/srv/appdata/anima-hub/<serviço>/` | Dados de cada serviço que não são arquivo |
+| `/srv/backups/anima-hub/` | Backups: `db-*.sql.gz`, `waha-*.tgz`, `storage-*.tgz`, `env-*`, `supabase-env-*` |
 
 Mapa de volumes. Os nomes vêm do `docker-compose.prod.yml` do upstream; o `make setup` cria cada um
 como volume local com bind para a pasta (`<projeto>_<volume>`), e o `docker-compose.anima.yml` os
@@ -486,17 +486,24 @@ mesmos dados.
 
 | Volume | Pasta |
 |---|---|
-| `waha-data` (sessões pareadas) | `/srv/appdata/deskcomm/waha/sessions` |
-| `waha-media` | `/srv/storage/deskcomm/waha-media` |
-| `wacalls-data` (perfil `voz`) | `/srv/appdata/deskcomm/wacalls` |
-| `asterisk-data`, `asterisk-logs` (perfil `telefonia`) | `/srv/appdata/deskcomm/asterisk/{data,logs}` |
+| `waha-data` (sessões pareadas) | `/srv/appdata/anima-hub/waha/sessions` |
+| `waha-media` | `/srv/storage/anima-hub/waha-media` |
+| `wacalls-data` (perfil `voz`) | `/srv/appdata/anima-hub/wacalls` |
+| `asterisk-data`, `asterisk-logs` (perfil `telefonia`) | `/srv/appdata/anima-hub/asterisk/{data,logs}` |
 | `redis` | sem volume: a fila é efêmera de propósito no upstream |
 | `caddy-data`, `caddy-config` | não usados (o Caddy não sobe com o NPM) |
 | Supabase (Postgres e Storage) | em `.runtime/supabase/volumes/` (seção 4.1) |
 
-Containers: `container_name: ${COMPOSE_PROJECT_NAME}-<serviço>` (`deskcomm-app`, `deskcomm-worker`,
-`deskcomm-waha`…). O Supabase é o projeto `deskcomm-supabase`, e o gateway dele entra na rede do
-NPM como `deskcomm-supabase-gw`.
+Containers: `container_name: ${COMPOSE_PROJECT_NAME}-<serviço>` (`anima-hub-app`, `anima-hub-worker`,
+`anima-hub-waha`…). O Supabase é o projeto `anima-hub-supabase`, e o gateway dele entra na rede do
+NPM como `anima-hub-supabase-gw`.
+
+**Instalação feita com o nome antigo (`deskcomm`, até 2026-12-07).** Ela continua funcionando com
+esse nome: o `.env` dela grava `COMPOSE_PROJECT_NAME=deskcomm` e os caminhos `/srv/.../deskcomm`, e
+o padrão novo só vale para `make setup` sem `.env`. Não troque o nome editando o `.env`: o projeto
+do Supabase, a rede privada (`<nome>_supabase`), os volumes e as pastas levam o nome, e a instalação
+deixaria de se encontrar. Para uma instalação de teste, o caminho é reinstalar do zero em
+`/srv/stacks/anima-hub` (seção 4) e, com a nova no ar, desligar a antiga.
 
 ## 12. Comandos rápidos
 
@@ -528,6 +535,6 @@ os scripts do `pnpm` (desenvolvimento). Os alvos destrutivos pedem confirmação
 | `make ps` / `logs [SERVICE=…]` / `config` | Estado, logs e o compose combinado |
 | `make shell [SERVICE=app]` | Shell no contêiner |
 | `make health` | `healthcheck.sh` do kit e a sonda pública (`/` 200, `/app` 307) |
-| `make backup` / `restore FILE=…` | Backup em `/srv/backups/deskcomm/`; restore num banco vazio |
+| `make backup` / `restore FILE=…` | Backup em `/srv/backups/anima-hub/`; restore num banco vazio |
 | `make brand-emails` | Reaplica a marca nos e-mails de acesso |
 | `make sync-upstream TAG=vX.Y.Z` | Cria `sync/vX.Y.Z`, faz o merge da tag e atualiza `.anima-upstream` |

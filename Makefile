@@ -19,7 +19,7 @@ SHELL := /usr/bin/env bash
 SERVIDOR := bash scripts/anima/servidor.sh
 env_get = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -1)
 
-APP         := $(or $(call env_get,COMPOSE_PROJECT_NAME),deskcomm)
+APP         := $(or $(call env_get,COMPOSE_PROJECT_NAME),anima-hub)
 STACK_DIR   := $(or $(call env_get,STACK_DIR),/srv/stacks/$(APP))
 APPDATA_DIR := $(or $(call env_get,APPDATA_DIR),/srv/appdata/$(APP))
 STORAGE_DIR := $(or $(call env_get,STORAGE_DIR),/srv/storage/$(APP))

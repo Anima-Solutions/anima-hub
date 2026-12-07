@@ -2,7 +2,7 @@
 # Fork Ânima — operação do stack num servidor Ânima (AGENTS.anima.md §8 e §9).
 #
 # Quem chama é o Makefile (`make <alvo>`); ninguém precisa decorar isto. Roda na
-# raiz do checkout do fork (/srv/stacks/deskcomm no servidor) e reaproveita o
+# raiz do checkout do fork (/srv/stacks/anima-hub no servidor) e reaproveita o
 # kit do upstream (hostgator-setup-kit/): funções do _common.sh e os scripts
 # backup.sh, restore.sh, healthcheck.sh e marca-emails.sh. O update.sh do kit
 # NUNCA é chamado: ele regrava APP_IMAGE com a imagem oficial.
@@ -28,7 +28,7 @@ carregar_kit() {
 # O .env vence o padrão; o ambiente de quem chamou não entra (o load_env do kit
 # exporta o .env por cima). Sem .env, valem os padrões da semente.
 padroes() {
-  : "${COMPOSE_PROJECT_NAME:=deskcomm}"
+  : "${COMPOSE_PROJECT_NAME:=anima-hub}"
   : "${APPDATA_DIR:=/srv/appdata/$COMPOSE_PROJECT_NAME}"
   : "${STORAGE_DIR:=/srv/storage/$COMPOSE_PROJECT_NAME}"
   : "${BACKUP_DIR:=/srv/backups/$COMPOSE_PROJECT_NAME}"
