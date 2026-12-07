@@ -18,6 +18,8 @@ on:
 
 permissions:
   contents: read
+  # Fork Ânima: o pnpm install baixa o design system privado do GitHub Packages.
+  packages: read
 
 jobs:
   integracao-mysql:
