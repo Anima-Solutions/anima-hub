@@ -2,7 +2,7 @@
 # Fork Ânima — operação do stack num servidor Ânima (AGENTS.anima.md §8 e §9).
 #
 # Quem chama é o Makefile (`make <alvo>`); ninguém precisa decorar isto. Roda na
-# raiz do checkout do fork (/srv/stacks/deskcomm no servidor) e reaproveita o
+# raiz do checkout do fork (/srv/stacks/anima-hub no servidor) e reaproveita o
 # kit do upstream (hostgator-setup-kit/): funções do _common.sh e os scripts
 # backup.sh, restore.sh, healthcheck.sh e marca-emails.sh. O update.sh do kit
 # NUNCA é chamado: ele regrava APP_IMAGE com a imagem oficial.
@@ -28,7 +28,7 @@ carregar_kit() {
 # O .env vence o padrão; o ambiente de quem chamou não entra (o load_env do kit
 # exporta o .env por cima). Sem .env, valem os padrões da semente.
 padroes() {
-  : "${COMPOSE_PROJECT_NAME:=deskcomm}"
+  : "${COMPOSE_PROJECT_NAME:=anima-hub}"
   : "${APPDATA_DIR:=/srv/appdata/$COMPOSE_PROJECT_NAME}"
   : "${STORAGE_DIR:=/srv/storage/$COMPOSE_PROJECT_NAME}"
   : "${BACKUP_DIR:=/srv/backups/$COMPOSE_PROJECT_NAME}"
@@ -167,9 +167,12 @@ cmd_server_install() {
 
   # O instalador grava APP_NAME=DeskcommCRM; a semente Ânima volta.
   load_env .env
+  desligar_agente_de_atualizacao
   gravar_env APP_NAME "Ânima Hub"
   gravar_supabase_server_url
   cmd_supabase_proxy
+  # Reinstalação: o instalador regravou o COMPOSE_FILE do Supabase sem o override do Google.
+  reaplicar_google
 
   # A organização real já nasce completa quando o arquivo está no lugar (seção 3.2 do README).
   if [ -f "${ANIMA_SEED_FILE:-$RAIZ/.runtime/anima.seed.json}" ]; then
@@ -178,6 +181,8 @@ cmd_server_install() {
     c_ylw "• sem .runtime/anima.seed.json: a organização Ânima Hub fica para depois (make seeds-anima)."
   fi
   c_grn "✓ instalação base pronta. Próximo passo: make deploy TAG=<versão do fork>"
+  [ "$(valor_do_env "$(dir_do_supabase)/.env" GOOGLE_ENABLED)" = "true" ] \
+    || c_dim "  Login com Google: make google-login (docs/anima/producao/login-google.mdx)"
 }
 
 SUPABASE_URL_INTERNA="http://supabase-envoy:8000"
@@ -202,6 +207,159 @@ cmd_supabase_proxy() {
     docker network connect --alias "$alias" "$PROXY_NETWORK_NAME" "$gw"
     c_grn "✓ gateway do Supabase ligado à rede do NPM como $alias:8000"
   fi
+}
+
+# ── O que o update.sh do kit faz e o fork precisa fazer sem ele ──────────────
+#
+# O update.sh NUNCA roda no fork (ele regrava APP_IMAGE e faz checkout das tags
+# do upstream). Mas, além de trocar a imagem, ele mantém o Supabase e os crons
+# do servidor. O que é manutenção e não troca de versão está aqui.
+
+# O install.sh instala o cron do agente de atualização (agent.sh, a cada 5 min):
+# ele anuncia a versão ao app, e o botão "Atualizar agora" da tela roda o
+# update.sh — que trocaria a imagem Ânima pela oficial e o código do fork pela
+# tag do upstream. Sem a linha, a tela mostra "atualização automática
+# indisponível", que é a verdade aqui: a versão nova chega por make update.
+desligar_agente_de_atualizacao() {
+  command -v crontab >/dev/null 2>&1 || return 0
+  local marcador legado
+  marcador="$(cron_tag agent)"
+  legado="cd ${PROJECT_DIR} && bash hostgator-setup-kit/agent.sh"
+  if { crontab -l 2>/dev/null || true; } | grep -qF -e "$marcador" -e "$legado"; then
+    ( { crontab -l 2>/dev/null || true; } | { grep -vF -e "$marcador" -e "$legado" || true; } ) | crontab -
+    c_grn "✓ agente de atualização pela tela desligado (no fork a versão nova vem por make update)"
+  fi
+}
+
+# Supabase do servidor: versão do SUPABASE_REF do kit (sobe depois de um sync),
+# moldes de e-mail, modo de cadastro (/admin/cadastro) e SMTP (/admin/email)
+# levados ao GoTrue, login com Google. É o bloco single-server do update.sh.
+sincronizar_supabase() {
+  [ "${SINGLE_SERVER:-0}" = "1" ] || return 0
+  recusar_supabase_de_outra_arvore || die "O Supabase deste servidor é de outra cópia do repositório; não mexi nele."
+  step "Supabase do servidor (versão, e-mails, cadastro, SMTP)"
+  # O kit regrava o override dele e sobe o Supabase com --wait; o do Google
+  # precisa estar no COMPOSE_FILE ANTES, para o auth não subir sem ele.
+  if [ "$(valor_do_env "$(dir_do_supabase)/.env" GOOGLE_ENABLED)" = "true" ]; then
+    garantir_override_google || true
+  fi
+  atualizar_supabase_single_server || die "O Supabase deste servidor não subiu (erro acima). Não mexi no banco do CRM."
+  if ! sincronizar_smtp_do_gotrue; then
+    c_ylw "⚠ Sem SMTP: 'esqueci a senha' e a confirmação de cadastro não mandam e-mail. Configure em /admin/email e rode make supabase-sync."
+  fi
+  cmd_supabase_proxy
+}
+
+# Chaves e crons que o update.sh confere a cada versão.
+manutencao_do_servidor() {
+  completar_par_vapid .env
+  migrar_consentimento_de_telemetria .env
+  ensure_encryption_key .env
+  setup_event_log_drain_cron
+  desligar_agente_de_atualizacao
+}
+
+cmd_supabase_sync() {
+  entrar
+  sincronizar_supabase
+  manutencao_do_servidor
+  c_dim "  Se o .env do CRM mudou (VAPID, chave de cifra), make up recria o app com ele."
+}
+
+# ── Login com Google (GoTrue do Supabase no servidor) ────────────────────────
+#
+# O GoTrue só liga o provedor Google por variável de ambiente (não há tela nem
+# API de configuração no self-hosted). O override do fork entra no COMPOSE_FILE
+# do .env do Supabase; o install-single-server.sh do kit REGRAVA esse
+# COMPOSE_FILE, então o server-install, o up e o deploy chamam
+# garantir_override_google de novo. Credenciais só no .env do Supabase.
+
+OVERRIDE_GOOGLE="docker-compose.anima-google.yml"
+
+# Copia o override e o põe no COMPOSE_FILE. Sai 0 quando mudou algo (o auth
+# precisa ser recriado), 1 quando já estava tudo no lugar.
+garantir_override_google() {
+  local dir env_sb atual mudou=1
+  dir="$(dir_do_supabase)"; env_sb="$dir/.env"
+  [ -f "$env_sb" ] || return 1
+  if ! cmp -s "$RAIZ/scripts/anima/supabase-google.override.yml" "$dir/$OVERRIDE_GOOGLE"; then
+    cp "$RAIZ/scripts/anima/supabase-google.override.yml" "$dir/$OVERRIDE_GOOGLE"
+    mudou=0
+  fi
+  atual="$(valor_do_env "$env_sb" COMPOSE_FILE)"
+  case ":$atual:" in
+    *":$OVERRIDE_GOOGLE:"*) ;;
+    *) set_env_var "$env_sb" COMPOSE_FILE "${atual:-docker-compose.yml}:$OVERRIDE_GOOGLE"; mudou=0 ;;
+  esac
+  return "$mudou"
+}
+
+# Para o up, o deploy e o server-install: só age quando o Google foi ligado.
+reaplicar_google() {
+  [ "${SINGLE_SERVER:-0}" = "1" ] || return 0
+  [ "$(valor_do_env "$(dir_do_supabase)/.env" GOOGLE_ENABLED)" = "true" ] || return 0
+  if garantir_override_google; then
+    c_dim "  login com Google: override do fork reaplicado; recriando o auth do Supabase"
+    dc_supabase up -d --no-deps auth
+  fi
+}
+
+# O que o GoTrue responde em /auth/v1/settings (external.google), pelo gateway
+# em loopback: é a mesma pergunta que o app faz antes do redirect.
+google_no_gotrue() {
+  local porta
+  porta="$(valor_do_env "$(dir_do_supabase)/.env" API_GW_HTTP_PORT)"
+  curl -fsS --max-time 10 -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" \
+    "http://127.0.0.1:${porta:-8000}/auth/v1/settings" 2>/dev/null \
+    | sed -n 's/.*"google":\(true\|false\).*/\1/p'
+}
+
+cmd_google_login() {
+  entrar
+  [ "${SINGLE_SERVER:-0}" = "1" ] \
+    || die "O make google-login é para o Supabase no servidor. No Supabase Cloud, ligue em Authentication › Providers › Google."
+  local env_sb id segredo callback i estado=""
+  env_sb="$(dir_do_supabase)/.env"
+  [ -f "$env_sb" ] || die "Sem $env_sb: rode make server-install antes."
+
+  if [ "${DESLIGAR:-0}" = "1" ]; then
+    set_env_var "$env_sb" GOOGLE_ENABLED false
+  else
+    # Ordem: variável do make (GOOGLE_CLIENT_ID/GOOGLE_SECRET) → o que já está no
+    # .env do Supabase → pergunta. O segredo é lido sem eco.
+    id="${GOOGLE_CLIENT_ID:-$(valor_do_env "$env_sb" GOOGLE_CLIENT_ID)}"
+    segredo="${GOOGLE_SECRET:-$(valor_do_env "$env_sb" GOOGLE_SECRET)}"
+    [ -n "$id" ] || read -r -p "Client ID do Google (…apps.googleusercontent.com): " id
+    if [ -z "$segredo" ]; then read -r -s -p "Client secret do Google: " segredo; echo; fi
+    id="$(printf '%s' "$id" | tr -d '[:space:]')"; segredo="$(printf '%s' "$segredo" | tr -d '[:space:]')"
+    [[ "$id" == *.apps.googleusercontent.com ]] || die "Client ID '$id' não parece do Google (termina em .apps.googleusercontent.com)."
+    [ -n "$segredo" ] || die "Client secret vazio."
+    set_env_var "$env_sb" GOOGLE_CLIENT_ID "$id"
+    set_env_var "$env_sb" GOOGLE_SECRET "$segredo"
+    set_env_var "$env_sb" GOOGLE_ENABLED true
+  fi
+
+  garantir_override_google || true
+  step "Recriando o auth do Supabase"
+  dc_supabase up -d --no-deps auth
+
+  # O auth leva alguns segundos para responder depois de recriado.
+  for i in $(seq 1 20); do
+    estado="$(google_no_gotrue)"
+    [ -n "$estado" ] && break
+    sleep 2
+  done
+  callback="$(valor_do_env "$env_sb" API_EXTERNAL_URL)/callback"
+  if [ "${DESLIGAR:-0}" = "1" ]; then
+    [ "$estado" = "false" ] && c_grn "✓ login com Google desligado" \
+      || die "O GoTrue não confirmou o desligamento (external.google='${estado:-sem resposta}'). Veja os logs do auth do Supabase (docker ps | grep auth)."
+    return 0
+  fi
+  [ "$estado" = "true" ] \
+    || die "O GoTrue não ligou o Google (external.google='${estado:-sem resposta}'). Confira COMPOSE_FILE e GOOGLE_* em $env_sb."
+  c_grn "✓ login com Google ligado"
+  c_dim "  No Google Cloud (OAuth client do tipo Web), o URI de redirecionamento autorizado é:"
+  c_dim "    $callback"
 }
 
 # ── Build da imagem Ânima ────────────────────────────────────────────────────
@@ -238,6 +396,7 @@ cmd_up() {
   entrar
   [ "${APP_IMAGE:-}" != "" ] || die "APP_IMAGE vazio no .env: rode make server-install e make deploy."
   dca up -d --remove-orphans
+  reaplicar_google
   cmd_supabase_proxy
 }
 cmd_down()    { entrar; dca down; }
@@ -266,7 +425,7 @@ sonda_publica() {
     return 0
   fi
   c_red "⛔ https://$DOMAIN: / → $raiz_codigo (esperado 200), /app → $app_codigo (esperado 307)"
-  c_red "  Confira o Proxy Host do NPM (docs/anima/README.md §4)."
+  c_red "  Confira o Proxy Host do NPM (docs/anima/producao/instalacao.mdx)."
   return 1
 }
 
@@ -332,6 +491,7 @@ subir_e_conferir() {
   step "Subindo o stack"
   dca pull worker scheduler
   dca up -d --remove-orphans
+  reaplicar_google
   cmd_supabase_proxy
   step "Conferindo a saúde"
   wait_app_healthy 40 3 >/dev/null || return 1
@@ -354,7 +514,9 @@ cmd_deploy() {
   cmd_backup
 
   cmd_build
+  sincronizar_supabase
   aplicar_banco
+  manutencao_do_servidor
 
   if [ -n "$anterior" ] && [ "$anterior" != "${ANIMA_IMAGE}:${TAG}" ]; then
     gravar_env ANIMA_PREVIOUS_IMAGE "$anterior"
@@ -482,6 +644,7 @@ main() {
     setup) cmd_setup ;;
     server-install) cmd_server_install ;;
     supabase-proxy) entrar; cmd_supabase_proxy ;;
+    supabase-sync) cmd_supabase_sync ;;
     build) cmd_build ;;
     up) cmd_up ;;
     down) cmd_down ;;
@@ -497,6 +660,7 @@ main() {
     deploy|update) cmd_deploy ;;
     rollback) cmd_rollback ;;
     brand-emails) cmd_brand_emails ;;
+    google-login) cmd_google_login ;;
     seeds-demo) cmd_seeds_demo ;;
     seeds-anima) cmd_seeds_anima ;;
     *) echo "uso: $0 <comando> (veja: make help)" >&2; exit 2 ;;

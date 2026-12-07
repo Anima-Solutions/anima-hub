@@ -55,7 +55,7 @@ o mapeamento de tokens como uma camada reaproveitável.
 as variáveis do DeskcommCRM para as variáveis exportadas pelo pacote (por exemplo,
 `--color-bg: var(<token do DS>)`), de modo que uma nova versão do DS repinte o app sozinha.
 Copiar valores hex só é aceitável se o pacote não exportar a variável; nesse caso, registre o
-motivo em `docs/anima/PATCHES.md`.
+motivo em `docs/anima/referencia/divergencias.mdx`.
 
 Valores de referência da 2026.11.2, **só para conferência visual** (a fonte é o pacote/MCP):
 
@@ -121,40 +121,33 @@ Cada arquivo do upstream alterado é um conflito em potencial a cada sync. Toque
   fork se baseia) e `scripts/anima/**` (seções 8 e 9).
 
 Qualquer arquivo fora dessa lista exige **aprovação do usuário antes** e um registro em
-`docs/anima/PATCHES.md` (arquivo, motivo, data, como reaplicar se o sync sobrescrever).
+`docs/anima/referencia/divergencias.mdx` (arquivo, motivo, data, como reaplicar se o sync sobrescrever).
 
 **Não altere testes do upstream para fazê-los passar.** Testes de contraste
 (`lib/branding/contraste.ts`, `lib/channels/marca-do-canal.test.ts`, `lib/aparencia/aparencia.test.ts`)
 medem os tokens contra a WCAG: se falharem, o token está errado, não o teste.
 
-## 4. Documentação inicial (requisito da primeira entrega)
+## 4. Documentação (Ânima Docs)
 
-Antes de qualquer customização visual, crie a documentação do fork em `docs/anima/README.md` e um
-banner de uma linha no topo do `README.md` do upstream apontando para ela. Conteúdo mínimo:
+A documentação do fork mora em **`docs/anima/`**, em MDX, e é publicada no Ânima Docs como a seção
+**Ânima Hub** (`https://docs.animahub.ai/team/hub`), pelo `sources.json` do `anima-docs-team` com
+`"path": "docs/anima"`. É o modelo da Metodologia (`/metodologia/documentacao`), com uma diferença:
+o `docs/` da raiz é do upstream e não é publicado. Como escrever e conferir:
+`docs/anima/referencia/documentacao.mdx`.
 
-1. **Visão geral** — o que é o fork, nível de customização atual (Nível 1) e o que não muda.
-2. **Pré-requisitos** — Node (versão do `.nvmrc`), pnpm (versão do `packageManager`), Docker,
-   acesso ao registro privado do DS (`NPM_TOKEN`) e ao MCP do Storybook.
-3. **Instalação local** — clonar, configurar `.npmrc` e `.env`, instalar dependências, subir o
-   stack local e abrir o app.
-4. **Instalação em servidor** — como instalar a imagem Ânima numa VPS, partindo do kit do upstream
-   (`hostgator-setup-kit/`) e indicando exatamente o que muda (imagem própria em vez da oficial).
-5. **Atualização (update)** — procedimento de update da instalação Ânima. **Atenção:** o
-   `hostgator-setup-kit/update.sh` do upstream regrava o `APP_IMAGE` do `.env` com a imagem oficial;
-   documente o fluxo que mantém a imagem Ânima (e rollback).
-6. **Sync com o upstream** — passo a passo da seção 5.
-7. **Design system** — pacote, versão em uso, como atualizar o DS, como funciona o mapeamento de
-   tokens e como usar o MCP do Storybook.
-8. **Marca** — como configurar logo Ânima Hub, nome e cor no `/admin/marca` e os e-mails de acesso
-   (`marca-emails.sh` lê o `.env`).
-9. **Solução de problemas** — erros comuns (token do registro, build da imagem, CSS personalizado
-   com `?sem_css=1`, rede do proxy ausente, permissões em `/srv`).
-10. **Registro de divergências** — link para `docs/anima/PATCHES.md`.
-11. **Estrutura no servidor** — as pastas da seção 8, o que vive em cada uma e o mapa de volumes.
-12. **Comandos rápidos** — tabela com todos os alvos do `Makefile` (seção 9); a documentação deve
-    usar `make <alvo>` nos passos de instalação, deploy, update e sync, em vez de comandos longos.
-
-Mantenha a documentação atualizada a cada mudança de superfície, de versão do DS ou de sync.
+- **Docs e código no mesmo PR.** Mudou comando, variável, fluxo de servidor ou arquivo do upstream:
+  atualize a página do assunto (tabela "Onde escrever" de `documentacao.mdx`).
+- **Esqueleto:** `index.mdx` (visão geral), `comecando/`, `uso/`, `producao/`, `referencia/`, cada
+  pasta com `meta.json`. Página nova entra no `pages` do `meta.json`.
+- **MDX:** frontmatter com `title` e `description` em todo `.md`/`.mdx` da pasta; só Markdown e os
+  componentes padrão do Fumadocs; `<`, `{` e `}` só dentro de código; links sem `/team`
+  (`/hub/producao/imagem`).
+- **Divergências do upstream:** `docs/anima/referencia/divergencias.mdx` (era `PATCHES.md`).
+- **Nenhum `.md` em `docs/anima/`** (nem `README.md`): o site compila todo `.md`/`.mdx` como página.
+  O banner de uma linha no topo do `README.md` do upstream aponta para o site e para
+  `docs/anima/index.mdx`.
+- **Conferir:** `make docs-lint` (também no `make check`); `make docs-check` faz o build do Ânima
+  Docs com a pasta local (precisa do `anima-docs-team` ao lado).
 
 ## 5. Sync com o upstream
 
@@ -163,7 +156,7 @@ Mantenha a documentação atualizada a cada mudança de superfície, de versão 
 - Fluxo:
   1. Ler no `CHANGELOG.md` as seções "⚠️ Requer atenção" de todas as versões do intervalo.
   2. Criar a branch `sync/vX.Y.Z` a partir da `main` do fork e fazer merge da tag.
-  3. Resolver conflitos preservando a camada Ânima; conferir `docs/anima/PATCHES.md`.
+  3. Resolver conflitos preservando a camada Ânima; conferir `docs/anima/referencia/divergencias.mdx`.
   4. Rodar os gates da seção 6, gerar screenshots das telas principais nos dois temas e listar
      novos usos de cor crua (`bg-red-500` etc.) e controles crus (`<button>`, `<input>`,
      `<select>`) que entraram no intervalo.
@@ -188,15 +181,15 @@ escuro e claro, sem texto ilegível e sem azul remanescente como cor primária.
 
 ## 8. Estrutura no servidor (padrão Ânima)
 
-Os servidores da Ânima seguem uma convenção única para stacks Docker. O DeskcommCRM usa o nome de
-app **`deskcomm`** (= `COMPOSE_PROJECT_NAME`):
+Os servidores da Ânima seguem uma convenção única para stacks Docker. O Ânima Hub (fork do DeskcommCRM) usa o nome de
+app **`anima-hub`** (= `COMPOSE_PROJECT_NAME`):
 
 | Pasta | Conteúdo |
 |---|---|
-| `/srv/stacks/deskcomm/` | Pasta principal: `docker-compose.*.yml`, `Makefile`, `.env`, configs (Caddyfile, asterisk) |
-| `/srv/storage/deskcomm/` | Arquivos (mídias e uploads que não ficam no Supabase Storage) |
-| `/srv/appdata/deskcomm/<serviço>/` | Dados que não são arquivos, um diretório por serviço (`waha`, `redis`, `wacalls`, `asterisk`…) |
-| `/srv/backups/deskcomm/` | Backups (banco, volumes e `.env`) |
+| `/srv/stacks/anima-hub/` | Pasta principal: `docker-compose.*.yml`, `Makefile`, `.env`, configs (Caddyfile, asterisk) |
+| `/srv/storage/anima-hub/` | Arquivos (mídias e uploads que não ficam no Supabase Storage) |
+| `/srv/appdata/anima-hub/<serviço>/` | Dados que não são arquivos, um diretório por serviço (`waha`, `redis`, `wacalls`, `asterisk`…) |
+| `/srv/backups/anima-hub/` | Backups (banco, volumes e `.env`) |
 
 Regras:
 
@@ -206,19 +199,19 @@ Regras:
   `PROXY_NETWORK_APP_IP` fixo; o Caddy do projeto **não** sobe nesse cenário.
 - **Volumes:** o `docker-compose.prod.yml` do upstream usa volumes nomeados. Não o edite: crie o
   override `docker-compose.anima.yml` que redireciona cada volume para a pasta correspondente em
-  `/srv/appdata/deskcomm/<serviço>/` (volume local com `driver_opts` de bind) e define o mapeamento
+  `/srv/appdata/anima-hub/<serviço>/` (volume local com `driver_opts` de bind) e define o mapeamento
   de `/srv/storage` e `/srv/backups`.
 - **Nomes de container:** no override, `container_name: '${COMPOSE_PROJECT_NAME}-<serviço>'`
-  (ex.: `deskcomm-app`, `deskcomm-worker`, `deskcomm-waha`).
+  (ex.: `anima-hub-app`, `anima-hub-worker`, `anima-hub-waha`).
 - **Comando de subida padrão:**
-  `docker compose -p deskcomm -f docker-compose.prod.yml -f docker-compose.npm.yml -f docker-compose.anima.yml --env-file .env up -d`
+  `docker compose -p anima-hub -f docker-compose.prod.yml -f docker-compose.npm.yml -f docker-compose.anima.yml --env-file .env up -d`
   (o Makefile encapsula isso; ninguém deve precisar digitar).
 - **E-mail:** SMTP via **Resend** (`RESEND_API_KEY`, `RESEND_FROM_EMAIL` de domínio verificado).
 - **Supabase:** documente a escolha (Supabase Cloud ou self-hosted no mesmo servidor). Se for
-  self-hosted, os dados do Postgres vão em `/srv/appdata/deskcomm/supabase-db/` e o storage em
-  `/srv/storage/deskcomm/`.
+  self-hosted, os dados do Postgres vão em `/srv/appdata/anima-hub/supabase-db/` e o storage em
+  `/srv/storage/anima-hub/`.
 - **Recursos:** meça o consumo real do stack (app, worker, WAHA, Redis, scheduler e opcionais) e
-  documente o mínimo recomendado em `docs/anima/README.md` antes do primeiro deploy.
+  documente o mínimo recomendado em `docs/anima/producao/instalacao.mdx` antes do primeiro deploy.
 - Todo caminho, rede ou nome acima vem de variáveis no `.env` (com padrão em `.env.anima.example`),
   nunca cravado em script.
 
@@ -230,7 +223,7 @@ procedimento documentado deve ter um alvo; ninguém deve precisar decorar comand
 Requisitos:
 
 - `make help` é o alvo padrão e lista todos os alvos com uma linha de descrição cada.
-- Variáveis lidas do `.env` com padrões sensatos: `APP=deskcomm`, `STACK_DIR=/srv/stacks/$(APP)`,
+- Variáveis lidas do `.env` com padrões sensatos: `APP=anima-hub`, `STACK_DIR=/srv/stacks/$(APP)`,
   `APPDATA_DIR=/srv/appdata/$(APP)`, `STORAGE_DIR=/srv/storage/$(APP)`,
   `BACKUP_DIR=/srv/backups/$(APP)`, `IMAGE` (imagem Ânima), `TAG`.
 - Alvos destrutivos (`down-v`, `restore`, `rollback`) pedem confirmação, a menos que `YES=1`.
@@ -257,7 +250,7 @@ Alvos mínimos:
 | `deploy` | Backup → `build` da `TAG` → pull de worker/scheduler → `up -d` → healthcheck → rollback se falhar |
 | `update` | Mesmo fluxo do `deploy` para uma nova versão do fork, registrando a versão anterior |
 | `rollback` | Volta para a imagem anterior registrada |
-| `backup` / `restore` | Backup e restauração em `/srv/backups/deskcomm/` |
+| `backup` / `restore` | Backup e restauração em `/srv/backups/anima-hub/` |
 | `health` | Healthcheck do app e dos serviços |
 | `brand-emails` | Reaplica a marca nos e-mails de acesso (`marca-emails.sh`) |
 | `sync-upstream` | `TAG=vX.Y.Z`: busca o upstream, cria `sync/vX.Y.Z` e faz o merge da tag (seção 5) |
@@ -271,5 +264,5 @@ Alvos mínimos:
   sync.
 - Commits pequenos e descritivos, em português, no padrão do upstream.
 - Nunca commite segredos (`NPM_TOKEN`, `.env`, chaves do Supabase).
-- Ao concluir uma tarefa, atualize `docs/anima/README.md` e, se houve divergência do upstream,
-  `docs/anima/PATCHES.md`.
+- Ao concluir uma tarefa, atualize a página do assunto em `docs/anima/` (seção 4) e, se houve
+  divergência do upstream, `docs/anima/referencia/divergencias.mdx`. Rode `make docs-lint`.

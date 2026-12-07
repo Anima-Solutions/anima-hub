@@ -1,0 +1,116 @@
+---
+title: "Instalação"
+description: "Primeira instalação num servidor Ânima: pastas, Supabase no servidor, banco, dono e a versão Ânima."
+---
+
+O ponto de partida é o kit do upstream (`hostgator-setup-kit/`), operado pelo `Makefile`
+(`scripts/anima/servidor.sh`). As diferenças em relação à instalação oficial:
+
+1. **Imagem do app construída no servidor** (`make build`), a partir do fork, em vez de puxar
+   `ghcr.io/melgarafael/deskcommcrm` (decidido em 2026-11-26). Ver [Imagem do app](/hub/producao/imagem).
+2. **Worker e scheduler usam as imagens oficiais** do upstream (`ghcr.io/melgarafael/deskcomm-worker`
+   e `deskcomm-scheduler`) na versão em que o fork se baseia, gravada em **`.anima-upstream`**
+   (hoje `1.126.0`; o `make sync-upstream` a atualiza). O Nível 1 não altera nada que eles executam.
+3. **Proxy e pastas:** o Caddy do projeto não sobe. Na frente fica o **Nginx Proxy Manager**, na
+   rede `anima_proxymanager_shared_network`, e os dados vão para `/srv/...` ([Estrutura no servidor](/hub/producao/servidor)).
+4. **Supabase self-hosted no mesmo servidor**, pelo instalador do kit ([Supabase self-hosted](/hub/producao/instalacao#supabase-self-hosted)).
+5. **Versão do fork:** tag git `ANO.MES.SEQUENCIAL` (ex.: `2026.11.1`, sem `v`, para não se
+   misturar às tags `vX.Y.Z` do upstream). A imagem sai como `anima-hub:<versão>`.
+
+Comando de subida (é o que o `make up` roda; `make config` mostra o resultado combinado):
+
+```bash
+docker compose -p anima-hub \
+  -f docker-compose.prod.yml -f docker-compose.single-server.yml \
+  -f docker-compose.npm.yml -f docker-compose.anima.yml \
+  --env-file .env up -d
+```
+
+## Passo a passo da primeira instalação
+
+Pré-requisitos no servidor: Docker com Compose v2, `git`, `make`, `curl`, `jq`, `openssl`, o NPM
+no ar (ele cria a rede `anima_proxymanager_shared_network`) e o DNS do domínio apontando para o
+servidor.
+
+```bash
+# 1. Código: clone do fork com uma deploy key só de leitura
+#    (GitHub › anima-hub › Settings › Deploy keys › Add, sem "Allow write access")
+sudo mkdir -p /srv/stacks && sudo chown "$USER" /srv/stacks
+ssh-keygen -t ed25519 -f ~/.ssh/anima-hub-deploy -N '' -C 'deploy anima-hub'
+cat ~/.ssh/anima-hub-deploy.pub      # cole em Deploy keys
+git clone -c core.sshCommand='ssh -i ~/.ssh/anima-hub-deploy' \
+  git@github.com:Anima-Solutions/anima-hub.git /srv/stacks/anima-hub
+cd /srv/stacks/anima-hub
+
+# 2. Pastas, volumes, .env e arquivo do token
+sudo mkdir -p /srv/appdata/anima-hub /srv/storage/anima-hub /srv/backups/anima-hub
+sudo chown -R "$USER" /srv/appdata/anima-hub /srv/storage/anima-hub /srv/backups/anima-hub
+make setup
+#    edite o .env: DOMAIN, PROXY_NETWORK_APP_IP (livre na sub-rede que o setup mostra),
+#    RESEND_API_KEY, RESEND_FROM_EMAIL
+#    cole o PAT (read:packages) em .runtime/npm-token
+
+# 3. NPM: crie o Proxy Host do domínio ANTES do passo 4 (tabela abaixo)
+
+# 4. Supabase no servidor, banco, segredos e dono (instalador do kit, sem perguntas)
+make server-install
+#    o usuário e a senha iniciais ficam em .runtime/admin-credentials (600)
+
+# 5. Versão Ânima: build no servidor, banco, troca da imagem, saúde
+make deploy TAG=2026.11.1
+
+# 6. Login com Google (opcional)
+make google-login
+```
+
+O `make server-install` grava `SUPABASE_SERVER_URL=http://supabase-envoy:8000` no `.env` quando
+ela está vazia. Com o NPM o Caddy do kit não sobe, e sem ela o app procura o Supabase pelo domínio
+público, que não resolve por dentro do contêiner (`fetch failed` no login).
+
+O `make server-install` sobe primeiro as **imagens oficiais** da versão de `.anima-upstream`: o
+`install.sh` do kit grava a mesma tag para app, worker e scheduler, e só essas três existem
+publicadas juntas. Ele cria o banco, os segredos e o dono. O `make deploy` troca em seguida só o app
+pela imagem Ânima.
+
+**Proxy Host no NPM** (um só, para o domínio, com SSL e *Websockets Support* ligado):
+
+| Caminho (*Custom locations*) | Encaminhar para |
+|---|---|
+| `/` (o Proxy Host em si) | `http://anima-hub-app:3000` (ou `PROXY_NETWORK_APP_IP:3000`) |
+| `/auth/v1`, `/rest/v1`, `/realtime/v1`, `/storage/v1`, `/functions/v1`, `/graphql/v1` | `http://anima-hub-supabase-gw:8000` |
+| `/api/v1/webhooks/waha` | nenhum: aba *Advanced* da location com `return 403;` |
+
+O 403 reproduz o `Caddyfile.single-server` do kit: o webhook global do WAHA só pode chegar pela
+rede interna. O gateway do Supabase entra na rede do NPM pelo `make supabase-proxy` (o `up` e o
+`deploy` o repetem, porque recriar o Supabase desfaz a ligação).
+
+**Verificação depois de qualquer deploy** (o `make health` e o `make deploy` fazem): `/` responde
+`200` e `/app` responde `307` (redireciona para o login). Um `200` sozinho não prova que quem
+respondeu foi o app.
+
+## Supabase self-hosted
+
+O `make server-install` chama `hostgator-setup-kit/install-single-server.sh` com
+`REVERSE_PROXY=npm`. Ele roda o instalador oficial do Supabase (versão fixa em `SUPABASE_REF`,
+com checagem SHA-256) em `.runtime/supabase/` e liga o CRM e o Supabase por uma rede privada
+(`anima-hub_supabase`).
+
+Onde ficam os dados do Supabase (**diverge do AGENTS.anima.md §8**; divergência aceita pelo responsável
+pelo fork em 2026-11-26):
+
+| Dado | Pasta |
+|---|---|
+| Postgres | `/srv/stacks/anima-hub/.runtime/supabase/volumes/db/data` |
+| Storage (bucket `whatsapp-media` e demais) | `/srv/stacks/anima-hub/.runtime/supabase/volumes/storage` |
+| Chaves geradas (`.runtime/supabase/.env`, `admin-credentials`) | `/srv/stacks/anima-hub/.runtime/` (permissão `700`) |
+
+O instalador oficial do Supabase recusa uma pasta de projeto que já exista (nem um link simbólico
+serve), e o kit lê esses caminhos fixos no backup e no restore. Movê-los para `/srv/appdata` e
+`/srv/storage` exigiria mudar o kit do upstream. O `make backup` leva o banco, os anexos e os dois
+`.env` para `/srv/backups/anima-hub/`.
+
+## Recursos
+
+O instalador do upstream recusa servidor com menos de **4 GB de RAM** e recomenda **8 GB** para o
+CRM com o Supabase no mesmo servidor. O build da imagem pede ~8 GB livres na hora ([Imagem do app](/hub/producao/imagem)).
+❓ O consumo real do stack Ânima será medido no primeiro deploy e registrado aqui.

@@ -1,4 +1,4 @@
-> **Fork Ânima (Ânima Hub):** documentação do fork em [docs/anima/README.md](docs/anima/README.md).
+> **Fork Ânima (Ânima Hub):** documentação do fork em [docs.animahub.ai/team/hub](https://docs.animahub.ai/team/hub) (fonte: [docs/anima/](docs/anima/index.mdx)).
 
 <div align="center">
 

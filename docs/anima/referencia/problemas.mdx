@@ -1,0 +1,25 @@
+---
+title: "Solução de problemas"
+description: "Erros comuns e o que fazer."
+---
+
+| Sintoma | Causa provável | O que fazer |
+|---|---|---|
+| `401 Unauthorized` no `pnpm install` (npm.pkg.github.com) | `NPM_TOKEN` ausente, ou é o token do MCP | Exportar um token do GitHub com `read:packages` |
+| `404` para `@anima-solutions/design-system` | O escopo não está apontando para o GitHub Packages | Conferir o `.npmrc` ([Ambiente local](/hub/comecando/local)) |
+| `next build` morre com `heap out of memory` | Heap de 4 GB (padrão do `Dockerfile`) | `--build-arg NODE_HEAP_MB=6144` e ~8 GB livres ([Imagem do app](/hub/producao/imagem)) |
+| Build da imagem falha com `401` ao instalar o DS | Token ausente ou vencido, ou o pacote não libera o repositório | Servidor: PAT válido em `.runtime/npm-token` (`make build` usa o arquivo). CI: liberar o acesso de Actions no pacote ([Imagem do app](/hub/producao/imagem)) |
+| Tela ilegível depois de um CSS personalizado | CSS do administrador sobrescrevendo tokens | Abrir a página com `?sem_css=1` para desligá-lo e corrigir em `/admin/marca` |
+| `network anima_proxymanager_shared_network declared as external, but could not be found` | O stack do NPM não criou a rede, ou ela tem outro nome | `docker network ls`; ajustar `PROXY_NETWORK_NAME` |
+| Domínio responde `502` depois de um deploy | `PROXY_NETWORK_APP_IP` diferente do IP do Proxy Host | Alinhar o `.env` com o Proxy Host do NPM |
+| `external volume "anima-hub_waha-data" not found` | `make setup` não rodou | `make setup` (cria os volumes ligados às pastas) |
+| Serviços não sobem com bind em `/srv/...` | Pasta ausente ou dono errado | `make setup`; conferir `ls -ld /srv/appdata/anima-hub/*` |
+| Login não entra e o log do app mostra `TypeError: fetch failed` | `SUPABASE_SERVER_URL` ausente no `.env` (instalação anterior a esta correção) | Acrescentar `SUPABASE_SERVER_URL=http://supabase-envoy:8000` e `make up`. O `make health` acusa |
+| Build falha com `ERR_INVALID_CHAR` no header `authorization` | Quebra de linha ou espaço no arquivo do token | O `make build` já limpa; em versão antiga, regravar `.runtime/npm-token` numa linha só |
+| "O Google não está habilitado nesta instalação" ao clicar em *Entrar com Google* | Provedor desligado no GoTrue | `make google-login` ([Login com Google](/hub/producao/login-google)) |
+| Google responde `redirect_uri_mismatch` | URI de redirecionamento diferente no Google Cloud | Cadastrar exatamente `https://DOMAIN/auth/v1/callback` |
+| `/auth/v1` responde `502`, login não entra | Gateway do Supabase fora da rede do NPM (Supabase recriado) | `make supabase-proxy` |
+| `make deploy` recusa "mudanças não commitadas" | Arquivo do repositório editado no servidor | `git status`; o servidor não guarda mudança de código |
+| `/admin/sistema` oferece "Atualizar agora" | O cron do agente de atualização do kit ainda está no crontab | `make supabase-sync` (tira a linha). Não clique: o botão roda o `update.sh` do upstream |
+| "Esqueci a senha" não chega depois de configurar `/admin/email` | O SMTP não foi levado ao GoTrue | `make supabase-sync` |
+| Depois de um update o app perdeu a cara Ânima | Rodaram o `update.sh` do upstream | `make update TAG=<versão>` ou `make rollback` ([Atualização](/hub/producao/atualizacao)) |

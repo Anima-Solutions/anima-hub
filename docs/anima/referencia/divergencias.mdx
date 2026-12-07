@@ -1,4 +1,7 @@
-# PATCHES — divergências do fork Ânima em relação ao upstream
+---
+title: "Divergências do upstream"
+description: "Cada arquivo do upstream que o fork altera, por quê, desde quando e como reaplicar depois de um sync."
+---
 
 Cada arquivo do upstream alterado pelo fork entra aqui. Depois de todo sync, percorra esta lista e
 confirme que cada patch continua aplicado.
@@ -10,7 +13,7 @@ no sync:
 |---|---|---|---|
 | `AGENTS.md` | 1ª linha: `> Fork Ânima: leia também [AGENTS.anima.md](AGENTS.anima.md) antes de qualquer tarefa.` | 2026-11-26 | Recolocar a linha no topo |
 | `CLAUDE.md` | 1ª linha: `@AGENTS.anima.md` | 2026-11-26 | Recolocar a linha no topo |
-| `README.md` | 1ª linha: banner apontando para `docs/anima/README.md` | 2026-11-26 | Recolocar a linha no topo |
+| `README.md` | 1ª linha: banner apontando para o Ânima Docs (`/team/hub`) e para `docs/anima/index.mdx` | 2026-11-26 | Recolocar a linha no topo |
 | `app/globals.css` — valores nos blocos `:root`, `[data-theme="light"]` e `[data-theme="dark"]` | Paleta, raios e sombras do DS | 2026-11-26 | `make ds-tokens` (🚧; hoje: `pnpm exec tsx scripts/anima/gerar-tokens-ds.ts && pnpm exec prettier --write lib/branding/regua-do-produto.ts`) |
 | `app/globals.css` — token `--font-texto` no `:root`, `--font-sans: var(--font-texto)` no `@theme inline` e `var(--font-inter)` no `font-family` do `body` | Fonte Inter. O `@theme` só aceita variável que exista no `:root` (vigiado por `tests/unit/tailwind-tokens.test.ts`), por isso o token intermediário | 2026-11-26 | Reaplicar as três linhas à mão (procure `font-atkinson` no `@theme` e no `body`) |
 | `app/layout.tsx` | Fonte Inter do pacote do DS (`--font-inter`) no `<html>`; tema escuro sem preferência salva (`THEME_INIT_SCRIPT` e `data-theme="dark"` no `<html>`) | 2026-11-26 | Reaplicar o bloco `const inter = localFont(...)`, a classe no `<html>` e o script |
@@ -26,7 +29,7 @@ no sync:
 | `lib/theme.tsx` | Tema escuro como padrão: sem preferência salva, `readStoredTheme()` devolve `"dark"` (o upstream devolvia `"system"`). O servidor continua dizendo `"system"`, e por isso a hidratação bate (`lib/theme.test.tsx` passa sem alteração) | Responsável pelo fork, 2026-11-26 | Trocar o `return "system"` final de `readStoredTheme()` por `return "dark"` |
 | `lib/branding/regua-do-produto.ts` | Arquivo **gerado** a partir do `globals.css` (comparado por `tests/unit/branding-regua-do-produto.test.ts`). Qualquer troca de paleta exige regenerá-lo | Responsável pelo fork, 2026-11-26 | Gerado pelo `scripts/anima/gerar-tokens-ds.ts` |
 | `patches/@phosphor-icons__react@2.1.10.patch` (novo) | Ícones Phosphor em `bold`, nos builds ESM: o peso padrão vira `bold` (`context`, `IconBase`, `SSRBase`) e o peso `regular` explícito também desenha bold (o upstream declara `weight="regular"` em 24 arquivos, inclusive o menu lateral). `fill` e `duotone` (item ativo, destaques) continuam como o upstream escolheu. A flag global `__ANIMA_PHOSPHOR_PESO_UPSTREAM__` desliga o mapeamento; só o teste `grupos-sem-grupo` a usa. Preferido a mexer em `lib/ui/icons.ts`, cuja lista de ícones muda a todo sync | Responsável pelo fork, 2026-11-26 | Quando o upstream subir o Phosphor, o `pnpm install` falha ao aplicar o patch: refazer com `pnpm patch @phosphor-icons/react@<versão>` trocando o padrão `"regular"` por `"bold"` em `dist/lib/{SSRBase,IconBase,context}.es.js` e envolvendo o `weights.get(...)` de `SSRBase` e `IconBase` no mapeamento `regular → bold` (copie do patch atual) |
-| `.github/workflows/ci.yml`, `.github/workflows/e2e.yml` | `packages: read` no `permissions:` do topo: sem ele o `GITHUB_TOKEN` não lê o pacote do DS e todo `pnpm install` do CI falha | Responsável pelo fork, 2026-11-26 | Recolocar a linha `packages: read` (marcada "Fork Ânima") abaixo de `contents: read` |
+| `.github/workflows/ci.yml`, `.github/workflows/e2e.yml`, `.github/workflows/perf.yml` | `packages: read` no `permissions:` do topo: sem ele o `GITHUB_TOKEN` não lê o pacote do DS e todo `pnpm install` do CI falha | Responsável pelo fork, 2026-11-26 (`perf.yml` em 2026-12-07: passava só pelo cache do pnpm, que expirou) | Recolocar a linha `packages: read` (marcada "Fork Ânima") abaixo de `contents: read` |
 | `.github/actions/preparar-node/action.yml` | `env: NPM_TOKEN: ${{ github.token }}` no passo `pnpm install`, para o CI do upstream baixar o DS (action composta não lê `secrets`) | Responsável pelo fork, 2026-11-26 | Recolocar o bloco `env:` no passo de install |
 | `tests/unit/gatilho-dos-jobs-de-entrega.test.ts` | Entrada `anima-imagem.yml::imagem` no `GATILHO_ESPERADO` (o teste exige registrar todo job novo) | Responsável pelo fork, 2026-11-26 | Recolocar a entrada marcada "Fork Ânima" |
 | `scripts/anima/gerar-tokens-ds.ts` (novo) | Gerador de tokens a partir do pacote do DS | Responsável pelo fork, 2026-11-26 | — (arquivo só do fork) |

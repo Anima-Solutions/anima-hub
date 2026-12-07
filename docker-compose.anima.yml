@@ -12,41 +12,41 @@
 
 services:
   app:
-    container_name: ${COMPOSE_PROJECT_NAME:-deskcomm}-app
+    container_name: ${COMPOSE_PROJECT_NAME:-anima-hub}-app
   worker:
-    container_name: ${COMPOSE_PROJECT_NAME:-deskcomm}-worker
+    container_name: ${COMPOSE_PROJECT_NAME:-anima-hub}-worker
   scheduler:
-    container_name: ${COMPOSE_PROJECT_NAME:-deskcomm}-scheduler
+    container_name: ${COMPOSE_PROJECT_NAME:-anima-hub}-scheduler
   waha:
-    container_name: ${COMPOSE_PROJECT_NAME:-deskcomm}-waha
+    container_name: ${COMPOSE_PROJECT_NAME:-anima-hub}-waha
   redis:
-    container_name: ${COMPOSE_PROJECT_NAME:-deskcomm}-redis
+    container_name: ${COMPOSE_PROJECT_NAME:-anima-hub}-redis
   srh:
-    container_name: ${COMPOSE_PROJECT_NAME:-deskcomm}-srh
+    container_name: ${COMPOSE_PROJECT_NAME:-anima-hub}-srh
   wacalls:
-    container_name: ${COMPOSE_PROJECT_NAME:-deskcomm}-wacalls
+    container_name: ${COMPOSE_PROJECT_NAME:-anima-hub}-wacalls
   asterisk:
-    container_name: ${COMPOSE_PROJECT_NAME:-deskcomm}-asterisk
+    container_name: ${COMPOSE_PROJECT_NAME:-anima-hub}-asterisk
   voice-agent:
-    container_name: ${COMPOSE_PROJECT_NAME:-deskcomm}-voice-agent
+    container_name: ${COMPOSE_PROJECT_NAME:-anima-hub}-voice-agent
 
 volumes:
-  # /srv/appdata/deskcomm/waha/sessions — pareamento do WhatsApp
+  # /srv/appdata/anima-hub/waha/sessions — pareamento do WhatsApp
   waha-data:
     external: true
-    name: ${COMPOSE_PROJECT_NAME:-deskcomm}_waha-data
-  # /srv/storage/deskcomm/waha-media — mídias recebidas
+    name: ${COMPOSE_PROJECT_NAME:-anima-hub}_waha-data
+  # /srv/storage/anima-hub/waha-media — mídias recebidas
   waha-media:
     external: true
-    name: ${COMPOSE_PROJECT_NAME:-deskcomm}_waha-media
-  # /srv/appdata/deskcomm/wacalls
+    name: ${COMPOSE_PROJECT_NAME:-anima-hub}_waha-media
+  # /srv/appdata/anima-hub/wacalls
   wacalls-data:
     external: true
-    name: ${COMPOSE_PROJECT_NAME:-deskcomm}_wacalls-data
-  # /srv/appdata/deskcomm/asterisk/{data,logs}
+    name: ${COMPOSE_PROJECT_NAME:-anima-hub}_wacalls-data
+  # /srv/appdata/anima-hub/asterisk/{data,logs}
   asterisk-data:
     external: true
-    name: ${COMPOSE_PROJECT_NAME:-deskcomm}_asterisk-data
+    name: ${COMPOSE_PROJECT_NAME:-anima-hub}_asterisk-data
   asterisk-logs:
     external: true
-    name: ${COMPOSE_PROJECT_NAME:-deskcomm}_asterisk-logs
+    name: ${COMPOSE_PROJECT_NAME:-anima-hub}_asterisk-logs

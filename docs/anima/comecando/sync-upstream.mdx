@@ -1,0 +1,25 @@
+---
+title: "Sync com o upstream"
+description: "Trazer uma versão nova do DeskcommCRM para o fork, uma vez por mês, sempre por tag."
+---
+
+Cadência **mensal**, sempre para uma **tag de release** (`vX.Y.Z`), nunca para a `main`.
+
+1. Ler no `CHANGELOG.md` as seções **"⚠️ Requer atenção"** de todas as versões do intervalo.
+2. `make sync-upstream TAG=vX.Y.Z`: busca o upstream, imprime os "Requer atenção" desde a versão de
+   `.anima-upstream`, cria `sync/vX.Y.Z` a partir da `main` do fork e faz o merge da tag. Sem
+   conflito, já grava a nova base em `.anima-upstream` e commita. Com conflito, resolva (passo 3),
+   commite o merge e rode `make sync-upstream-concluir TAG=vX.Y.Z`.
+3. Resolver os conflitos preservando a camada Ânima. Conferir cada linha do [Divergências do upstream](/hub/referencia/divergencias).
+4. Rodar os gates (`make check`, `make e2e`), capturar as telas principais nos dois temas e listar
+   as cores cruas (`bg-red-500`…) e os controles crus (`<button>`, `<input>`, `<select>`) que
+   entraram no intervalo:
+   ```bash
+   git diff <tag-anterior>..vX.Y.Z -- app components | grep -E '^\+.*(bg|text|border)-(red|blue|green|gray|slate|zinc)-[0-9]'
+   git diff <tag-anterior>..vX.Y.Z -- app components | grep -E '^\+.*<(button|input|select)[ >]'
+   ```
+5. Abrir um PR com: versão de/para, itens "Requer atenção", conflitos resolvidos e vazamentos
+   visuais encontrados.
+
+Se o intervalo trouxer mudança estrutural (Tailwind, Next, React ou reestruturação do
+`globals.css`), **pare e consulte o responsável** antes de seguir.

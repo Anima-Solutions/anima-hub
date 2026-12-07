@@ -1,0 +1,45 @@
+---
+title: "Imagem do app"
+description: "Como a imagem Ânima é construída no próprio servidor, o token do DS e o que o CI prova."
+---
+
+A imagem do app é **construída no próprio servidor**, a partir do código do fork, e não é publicada
+em registro nenhum (decidido em 2026-11-26). O CI só prova, em todo PR, que ela constrói
+(`.github/workflows/anima-imagem.yml`, sem publicar).
+
+```bash
+make build TAG=2026.11.1    # exige o checkout na tag; ALLOW_DIRTY=1 constrói o que estiver aqui
+# equivale a:
+docker build --secret id=npm_token,src=.runtime/npm-token \
+  --build-arg APP_VERSION=2026.11.1 --build-arg NODE_HEAP_MB=6144 \
+  -t anima-hub:2026.11.1 .
+```
+
+- **Token no servidor:** PAT do GitHub só com `read:packages`, no arquivo `NPM_TOKEN_FILE`
+  (padrão `.runtime/npm-token`, permissão `600`). **Não vai no `.env`:** o `.env` inteiro entra no
+  contêiner do app (`env_file`), e o token acabaria no ambiente dele. No build ele entra como
+  secret do BuildKit e não fica em nenhuma camada.
+- **Memória:** o `next build` precisa de ~6 GB de heap (com 4 GB, medido, falta memória). Reserve
+  ~8 GB livres na hora do build, ou o build cai ou aperta o app em produção.
+- **Tempo:** ~10 min de CPU cheia por versão. O app atual segue no ar durante o build: o `up -d`
+  só troca o contêiner depois da imagem pronta.
+- **Rollback:** a imagem só existe naquele disco. Cada versão fica como `anima-hub:<versão>`; o
+  `.env` guarda a anterior em `ANIMA_PREVIOUS_IMAGE` e o `make rollback` volta para ela.
+- **Worker e scheduler** continuam sendo puxados do upstream (`ghcr.io/melgarafael/…`), na versão
+  de `.anima-upstream`.
+
+**Acesso ao pacote do DS no CI.** Os testes do PR (`ci.yml`, `e2e.yml`) e o `anima-imagem.yml`
+instalam o DS com o `GITHUB_TOKEN` do workflow, sem PAT. Para funcionar, uma vez: pacote
+`@anima-solutions/design-system` › *Package settings* › *Manage Actions access* › adicionar
+`anima-hub` com papel *Read*. Os workflows pedem `packages: read` (ver [Divergências do upstream](/hub/referencia/divergencias)).
+
+**PR só de operação ou de seeds é curto.** `Makefile`, `docker-compose.anima.yml`,
+`.env.anima.example`, `.anima-upstream` e `scripts/anima/**` não mudam o produto: um PR que só
+mexe neles pula o e2e e o build da imagem (os jobs terminam verdes, com o motivo no log) e roda
+só o `verify`, ~12 min. Basta um arquivo do produto no PR para tudo voltar a rodar.
+
+**Workflows do upstream desabilitados no fork** (GitHub › Actions › *Disable workflow*, sem mudar
+arquivo): `publish-image.yml` (publica imagens do upstream; o fork não usa registro),
+`release.yml` (corte de versão do upstream), `acolhida.yml`, `relogio.yml` e
+`vigia-de-colisao.yml` (automação de PR do repositório upstream). Depois de cada sync, confira se
+continuam desabilitados.
