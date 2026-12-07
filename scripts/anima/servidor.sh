@@ -167,6 +167,7 @@ cmd_server_install() {
 
   # O instalador grava APP_NAME=DeskcommCRM; a semente Ânima volta.
   load_env .env
+  desligar_agente_de_atualizacao
   gravar_env APP_NAME "Ânima Hub"
   gravar_supabase_server_url
   cmd_supabase_proxy
@@ -206,6 +207,63 @@ cmd_supabase_proxy() {
     docker network connect --alias "$alias" "$PROXY_NETWORK_NAME" "$gw"
     c_grn "✓ gateway do Supabase ligado à rede do NPM como $alias:8000"
   fi
+}
+
+# ── O que o update.sh do kit faz e o fork precisa fazer sem ele ──────────────
+#
+# O update.sh NUNCA roda no fork (ele regrava APP_IMAGE e faz checkout das tags
+# do upstream). Mas, além de trocar a imagem, ele mantém o Supabase e os crons
+# do servidor. O que é manutenção e não troca de versão está aqui.
+
+# O install.sh instala o cron do agente de atualização (agent.sh, a cada 5 min):
+# ele anuncia a versão ao app, e o botão "Atualizar agora" da tela roda o
+# update.sh — que trocaria a imagem Ânima pela oficial e o código do fork pela
+# tag do upstream. Sem a linha, a tela mostra "atualização automática
+# indisponível", que é a verdade aqui: a versão nova chega por make update.
+desligar_agente_de_atualizacao() {
+  command -v crontab >/dev/null 2>&1 || return 0
+  local marcador legado
+  marcador="$(cron_tag agent)"
+  legado="cd ${PROJECT_DIR} && bash hostgator-setup-kit/agent.sh"
+  if { crontab -l 2>/dev/null || true; } | grep -qF -e "$marcador" -e "$legado"; then
+    ( { crontab -l 2>/dev/null || true; } | { grep -vF -e "$marcador" -e "$legado" || true; } ) | crontab -
+    c_grn "✓ agente de atualização pela tela desligado (no fork a versão nova vem por make update)"
+  fi
+}
+
+# Supabase do servidor: versão do SUPABASE_REF do kit (sobe depois de um sync),
+# moldes de e-mail, modo de cadastro (/admin/cadastro) e SMTP (/admin/email)
+# levados ao GoTrue, login com Google. É o bloco single-server do update.sh.
+sincronizar_supabase() {
+  [ "${SINGLE_SERVER:-0}" = "1" ] || return 0
+  recusar_supabase_de_outra_arvore || die "O Supabase deste servidor é de outra cópia do repositório; não mexi nele."
+  step "Supabase do servidor (versão, e-mails, cadastro, SMTP)"
+  # O kit regrava o override dele e sobe o Supabase com --wait; o do Google
+  # precisa estar no COMPOSE_FILE ANTES, para o auth não subir sem ele.
+  if [ "$(valor_do_env "$(dir_do_supabase)/.env" GOOGLE_ENABLED)" = "true" ]; then
+    garantir_override_google || true
+  fi
+  atualizar_supabase_single_server || die "O Supabase deste servidor não subiu (erro acima). Não mexi no banco do CRM."
+  if ! sincronizar_smtp_do_gotrue; then
+    c_ylw "⚠ Sem SMTP: 'esqueci a senha' e a confirmação de cadastro não mandam e-mail. Configure em /admin/email e rode make supabase-sync."
+  fi
+  cmd_supabase_proxy
+}
+
+# Chaves e crons que o update.sh confere a cada versão.
+manutencao_do_servidor() {
+  completar_par_vapid .env
+  migrar_consentimento_de_telemetria .env
+  ensure_encryption_key .env
+  setup_event_log_drain_cron
+  desligar_agente_de_atualizacao
+}
+
+cmd_supabase_sync() {
+  entrar
+  sincronizar_supabase
+  manutencao_do_servidor
+  c_dim "  Se o .env do CRM mudou (VAPID, chave de cifra), make up recria o app com ele."
 }
 
 # ── Login com Google (GoTrue do Supabase no servidor) ────────────────────────
@@ -456,7 +514,9 @@ cmd_deploy() {
   cmd_backup
 
   cmd_build
+  sincronizar_supabase
   aplicar_banco
+  manutencao_do_servidor
 
   if [ -n "$anterior" ] && [ "$anterior" != "${ANIMA_IMAGE}:${TAG}" ]; then
     gravar_env ANIMA_PREVIOUS_IMAGE "$anterior"
@@ -584,6 +644,7 @@ main() {
     setup) cmd_setup ;;
     server-install) cmd_server_install ;;
     supabase-proxy) entrar; cmd_supabase_proxy ;;
+    supabase-sync) cmd_supabase_sync ;;
     build) cmd_build ;;
     up) cmd_up ;;
     down) cmd_down ;;

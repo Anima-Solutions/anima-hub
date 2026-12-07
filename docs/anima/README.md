@@ -375,22 +375,36 @@ No servidor, `make update TAG=2026.12.1` (o mesmo fluxo do `make deploy`):
 1. `git fetch --tags` e checkout da tag (recusa se o checkout tiver mudança não commitada).
 2. Backup (`make backup`): banco, sessões do WhatsApp, anexos do Storage e os dois `.env`.
 3. `make build` da tag. Até aqui, nada mudou no que está no ar.
-4. Banco: aplica o `supabase/baseline.sql` da versão nova (`reaplicar_baseline` do kit, o mesmo do
+4. Supabase do servidor (`make supabase-sync`, abaixo): versão do `SUPABASE_REF` do kit, moldes de
+   e-mail, modo de cadastro e SMTP levados ao GoTrue, login com Google.
+5. Banco: aplica o `supabase/baseline.sql` da versão nova (`reaplicar_baseline` do kit, o mesmo do
    `update.sh`). Se não terminar limpo, para antes de trocar a imagem.
-5. Grava no `.env` o `APP_IMAGE` novo e, em `ANIMA_PREVIOUS_IMAGE` e `ANIMA_PREVIOUS_REF`, a imagem
+6. Manutenção que o `update.sh` faz a cada versão: par VAPID (avisos no navegador), chave de cifra
+   dos segredos, cron do `event-log-drain` e remoção do cron do agente de atualização (abaixo).
+7. Grava no `.env` o `APP_IMAGE` novo e, em `ANIMA_PREVIOUS_IMAGE` e `ANIMA_PREVIOUS_REF`, a imagem
    e o código anteriores.
-6. `pull` do worker e do scheduler (versão de `.anima-upstream`) e `up -d`.
-7. Saúde: `/api/v1/health` por dentro e `/` = 200, `/app` = 307 por fora. Se falhar, **rollback
+8. `pull` do worker e do scheduler (versão de `.anima-upstream`) e `up -d`.
+9. Saúde: `/api/v1/health` por dentro e `/` = 200, `/app` = 307 por fora. Se falhar, **rollback
    automático** para a imagem e o código anteriores.
 
 `make rollback` faz o mesmo retorno à mão (pede confirmação, a menos que `YES=1`). **O banco não
 volta:** o baseline só anda para frente, como no upstream (o `agent.sh` também reverte só a
 imagem).
 
-O que o `update.sh` do upstream faz e o `make update` **não** faz: preflight de disco, atualização
-do próprio Supabase (`atualizar_supabase_single_server`) e sincronização do SMTP com o GoTrue. Se
-um sync trouxer versão nova do Supabase (`SUPABASE_REF`) ou o "Requer atenção" pedir, trate à mão
-nesse dia.
+**Atualizar pela tela fica desligado.** O `install.sh` do kit instala um cron (`agent.sh`, a cada 5
+minutos) que faz o botão *Atualizar agora* da tela funcionar, e o que ele roda é o `update.sh` do
+upstream. O `make server-install`, o `make deploy` e o `make supabase-sync` tiram essa linha do
+crontab; a tela passa a dizer que a atualização automática está indisponível. O cron do
+`event-log-drain`, que é do funcionamento normal, fica.
+
+**`make supabase-sync`** faz os passos 4 e 6 sem trocar de versão. Use depois de mudar o SMTP em
+`/admin/email` ou o modo de cadastro em `/admin/cadastro`: o GoTrue só lê esses valores do `.env`
+do Supabase, e no upstream quem os leva é o `update.sh`. **A tela de `/admin/cadastro` manda rodar
+`bash hostgator-setup-kit/update.sh`: no fork, rode `make supabase-sync` no lugar.** O texto da tela é
+do upstream e fica como está (trocar texto de tela está fora do Nível 1).
+
+O que o `update.sh` faz e o `make update` ainda **não** faz: preflight de espaço em disco e página
+de manutenção com o worker pausado enquanto o baseline roda.
 
 ## 6. Sync com o upstream
 
@@ -497,6 +511,8 @@ A marca mora **no banco**, não na imagem. O `.env` é só a semente:
 | Google responde `redirect_uri_mismatch` | URI de redirecionamento diferente no Google Cloud | Cadastrar exatamente `https://DOMAIN/auth/v1/callback` |
 | `/auth/v1` responde `502`, login não entra | Gateway do Supabase fora da rede do NPM (Supabase recriado) | `make supabase-proxy` |
 | `make deploy` recusa "mudanças não commitadas" | Arquivo do repositório editado no servidor | `git status`; o servidor não guarda mudança de código |
+| `/admin/sistema` oferece "Atualizar agora" | O cron do agente de atualização do kit ainda está no crontab | `make supabase-sync` (tira a linha). Não clique: o botão roda o `update.sh` do upstream |
+| "Esqueci a senha" não chega depois de configurar `/admin/email` | O SMTP não foi levado ao GoTrue | `make supabase-sync` |
 | Depois de um update o app perdeu a cara Ânima | Rodaram o `update.sh` do upstream | `make update TAG=<versão>` ou `make rollback` (seção 5) |
 
 ## 10. Registro de divergências
@@ -562,6 +578,7 @@ os scripts do `pnpm` (desenvolvimento). Os alvos destrutivos pedem confirmação
 | `make setup` | Pastas `/srv`, volumes ligados a elas, rede do NPM, `.env` e arquivo do token |
 | `make server-install` | Primeira instalação pelo kit: Supabase no servidor, banco, segredos e dono |
 | `make supabase-proxy` | Liga o gateway do Supabase à rede do NPM |
+| `make supabase-sync` | Leva ao Supabase o SMTP e o modo de cadastro da tela; confere crons e chaves |
 | `make google-login` | Liga o login com Google no Supabase do servidor (`DESLIGAR=1` desliga) |
 | `make tag TAG=2026.11.1` | Cria e envia a tag de versão do fork |
 | `make build TAG=…` | Constrói `anima-hub:<TAG>` no servidor (DS via secret) |

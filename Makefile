@@ -91,7 +91,7 @@ ds-update: ## Atualiza o design system para a última versão e roda check
 
 # ── Servidor: instalação ─────────────────────────────────────────────────────
 
-.PHONY: setup server-install supabase-proxy google-login
+.PHONY: setup server-install supabase-proxy supabase-sync google-login
 setup: ## Cria as pastas /srv, os volumes, confere a rede do NPM e cria o .env
 	$(SERVIDOR) setup
 
@@ -100,6 +100,9 @@ server-install: ## Primeira instalação: Supabase no servidor, banco, segredos 
 
 google-login: ## Liga o login com Google no Supabase do servidor (pergunta Client ID e secret; DESLIGAR=1 desliga)
 	$(SERVIDOR) google-login
+
+supabase-sync: ## Leva ao Supabase o que mudou na tela (/admin/email, /admin/cadastro) e confere crons e chaves
+	$(SERVIDOR) supabase-sync
 
 supabase-proxy: ## Liga o gateway do Supabase à rede do NPM (/auth/v1, /rest/v1…)
 	$(SERVIDOR) supabase-proxy
