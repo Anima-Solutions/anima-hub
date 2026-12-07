@@ -170,6 +170,8 @@ cmd_server_install() {
   gravar_env APP_NAME "Ânima Hub"
   gravar_supabase_server_url
   cmd_supabase_proxy
+  # Reinstalação: o instalador regravou o COMPOSE_FILE do Supabase sem o override do Google.
+  reaplicar_google
 
   # A organização real já nasce completa quando o arquivo está no lugar (seção 3.2 do README).
   if [ -f "${ANIMA_SEED_FILE:-$RAIZ/.runtime/anima.seed.json}" ]; then
@@ -178,6 +180,8 @@ cmd_server_install() {
     c_ylw "• sem .runtime/anima.seed.json: a organização Ânima Hub fica para depois (make seeds-anima)."
   fi
   c_grn "✓ instalação base pronta. Próximo passo: make deploy TAG=<versão do fork>"
+  [ "$(valor_do_env "$(dir_do_supabase)/.env" GOOGLE_ENABLED)" = "true" ] \
+    || c_dim "  Login com Google: make google-login (docs/anima/README.md §4.4)"
 }
 
 SUPABASE_URL_INTERNA="http://supabase-envoy:8000"
@@ -202,6 +206,102 @@ cmd_supabase_proxy() {
     docker network connect --alias "$alias" "$PROXY_NETWORK_NAME" "$gw"
     c_grn "✓ gateway do Supabase ligado à rede do NPM como $alias:8000"
   fi
+}
+
+# ── Login com Google (GoTrue do Supabase no servidor) ────────────────────────
+#
+# O GoTrue só liga o provedor Google por variável de ambiente (não há tela nem
+# API de configuração no self-hosted). O override do fork entra no COMPOSE_FILE
+# do .env do Supabase; o install-single-server.sh do kit REGRAVA esse
+# COMPOSE_FILE, então o server-install, o up e o deploy chamam
+# garantir_override_google de novo. Credenciais só no .env do Supabase.
+
+OVERRIDE_GOOGLE="docker-compose.anima-google.yml"
+
+# Copia o override e o põe no COMPOSE_FILE. Sai 0 quando mudou algo (o auth
+# precisa ser recriado), 1 quando já estava tudo no lugar.
+garantir_override_google() {
+  local dir env_sb atual mudou=1
+  dir="$(dir_do_supabase)"; env_sb="$dir/.env"
+  [ -f "$env_sb" ] || return 1
+  if ! cmp -s "$RAIZ/scripts/anima/supabase-google.override.yml" "$dir/$OVERRIDE_GOOGLE"; then
+    cp "$RAIZ/scripts/anima/supabase-google.override.yml" "$dir/$OVERRIDE_GOOGLE"
+    mudou=0
+  fi
+  atual="$(valor_do_env "$env_sb" COMPOSE_FILE)"
+  case ":$atual:" in
+    *":$OVERRIDE_GOOGLE:"*) ;;
+    *) set_env_var "$env_sb" COMPOSE_FILE "${atual:-docker-compose.yml}:$OVERRIDE_GOOGLE"; mudou=0 ;;
+  esac
+  return "$mudou"
+}
+
+# Para o up, o deploy e o server-install: só age quando o Google foi ligado.
+reaplicar_google() {
+  [ "${SINGLE_SERVER:-0}" = "1" ] || return 0
+  [ "$(valor_do_env "$(dir_do_supabase)/.env" GOOGLE_ENABLED)" = "true" ] || return 0
+  if garantir_override_google; then
+    c_dim "  login com Google: override do fork reaplicado; recriando o auth do Supabase"
+    dc_supabase up -d --no-deps auth
+  fi
+}
+
+# O que o GoTrue responde em /auth/v1/settings (external.google), pelo gateway
+# em loopback: é a mesma pergunta que o app faz antes do redirect.
+google_no_gotrue() {
+  local porta
+  porta="$(valor_do_env "$(dir_do_supabase)/.env" API_GW_HTTP_PORT)"
+  curl -fsS --max-time 10 -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" \
+    "http://127.0.0.1:${porta:-8000}/auth/v1/settings" 2>/dev/null \
+    | sed -n 's/.*"google":\(true\|false\).*/\1/p'
+}
+
+cmd_google_login() {
+  entrar
+  [ "${SINGLE_SERVER:-0}" = "1" ] \
+    || die "O make google-login é para o Supabase no servidor. No Supabase Cloud, ligue em Authentication › Providers › Google."
+  local env_sb id segredo callback i estado=""
+  env_sb="$(dir_do_supabase)/.env"
+  [ -f "$env_sb" ] || die "Sem $env_sb: rode make server-install antes."
+
+  if [ "${DESLIGAR:-0}" = "1" ]; then
+    set_env_var "$env_sb" GOOGLE_ENABLED false
+  else
+    # Ordem: variável do make (GOOGLE_CLIENT_ID/GOOGLE_SECRET) → o que já está no
+    # .env do Supabase → pergunta. O segredo é lido sem eco.
+    id="${GOOGLE_CLIENT_ID:-$(valor_do_env "$env_sb" GOOGLE_CLIENT_ID)}"
+    segredo="${GOOGLE_SECRET:-$(valor_do_env "$env_sb" GOOGLE_SECRET)}"
+    [ -n "$id" ] || read -r -p "Client ID do Google (…apps.googleusercontent.com): " id
+    if [ -z "$segredo" ]; then read -r -s -p "Client secret do Google: " segredo; echo; fi
+    id="$(printf '%s' "$id" | tr -d '[:space:]')"; segredo="$(printf '%s' "$segredo" | tr -d '[:space:]')"
+    [[ "$id" == *.apps.googleusercontent.com ]] || die "Client ID '$id' não parece do Google (termina em .apps.googleusercontent.com)."
+    [ -n "$segredo" ] || die "Client secret vazio."
+    set_env_var "$env_sb" GOOGLE_CLIENT_ID "$id"
+    set_env_var "$env_sb" GOOGLE_SECRET "$segredo"
+    set_env_var "$env_sb" GOOGLE_ENABLED true
+  fi
+
+  garantir_override_google || true
+  step "Recriando o auth do Supabase"
+  dc_supabase up -d --no-deps auth
+
+  # O auth leva alguns segundos para responder depois de recriado.
+  for i in $(seq 1 20); do
+    estado="$(google_no_gotrue)"
+    [ -n "$estado" ] && break
+    sleep 2
+  done
+  callback="$(valor_do_env "$env_sb" API_EXTERNAL_URL)/callback"
+  if [ "${DESLIGAR:-0}" = "1" ]; then
+    [ "$estado" = "false" ] && c_grn "✓ login com Google desligado" \
+      || die "O GoTrue não confirmou o desligamento (external.google='${estado:-sem resposta}'). Veja os logs do auth do Supabase (docker ps | grep auth)."
+    return 0
+  fi
+  [ "$estado" = "true" ] \
+    || die "O GoTrue não ligou o Google (external.google='${estado:-sem resposta}'). Confira COMPOSE_FILE e GOOGLE_* em $env_sb."
+  c_grn "✓ login com Google ligado"
+  c_dim "  No Google Cloud (OAuth client do tipo Web), o URI de redirecionamento autorizado é:"
+  c_dim "    $callback"
 }
 
 # ── Build da imagem Ânima ────────────────────────────────────────────────────
@@ -238,6 +338,7 @@ cmd_up() {
   entrar
   [ "${APP_IMAGE:-}" != "" ] || die "APP_IMAGE vazio no .env: rode make server-install e make deploy."
   dca up -d --remove-orphans
+  reaplicar_google
   cmd_supabase_proxy
 }
 cmd_down()    { entrar; dca down; }
@@ -332,6 +433,7 @@ subir_e_conferir() {
   step "Subindo o stack"
   dca pull worker scheduler
   dca up -d --remove-orphans
+  reaplicar_google
   cmd_supabase_proxy
   step "Conferindo a saúde"
   wait_app_healthy 40 3 >/dev/null || return 1
@@ -497,6 +599,7 @@ main() {
     deploy|update) cmd_deploy ;;
     rollback) cmd_rollback ;;
     brand-emails) cmd_brand_emails ;;
+    google-login) cmd_google_login ;;
     seeds-demo) cmd_seeds_demo ;;
     seeds-anima) cmd_seeds_anima ;;
     *) echo "uso: $0 <comando> (veja: make help)" >&2; exit 2 ;;

@@ -224,6 +224,9 @@ make server-install
 
 # 5. Versão Ânima: build no servidor, banco, troca da imagem, saúde
 make deploy TAG=2026.11.1
+
+# 6. Login com Google (seção 4.4)
+make google-login
 ```
 
 O `make server-install` grava `SUPABASE_SERVER_URL=http://supabase-envoy:8000` no `.env` quando
@@ -320,6 +323,38 @@ arquivo): `publish-image.yml` (publica imagens do upstream; o fork não usa regi
 `release.yml` (corte de versão do upstream), `acolhida.yml`, `relogio.yml` e
 `vigia-de-colisao.yml` (automação de PR do repositório upstream). Depois de cada sync, confira se
 continuam desabilitados.
+
+### 4.4 Login com Google
+
+O botão "Entrar com Google" do login só funciona quando o provedor Google está ligado no GoTrue (o
+serviço de login do Supabase). No Supabase do servidor isso não tem tela: é variável de ambiente, e
+o kit do upstream não a liga. O fork liga por um override próprio,
+`scripts/anima/supabase-google.override.yml`, sem mexer no kit.
+
+1. **Google Cloud Console** › *APIs e serviços* › *Credenciais* › *Criar credenciais* ›
+   *ID do cliente OAuth*, tipo **Aplicativo da Web**. Em *URIs de redirecionamento autorizados*,
+   coloque `https://DOMAIN/auth/v1/callback` (o `DOMAIN` do `.env`). A *tela de consentimento OAuth*
+   precisa estar configurada; para usuários de fora da organização Google, publique-a.
+2. No servidor, `make google-login`. Ele pergunta o *Client ID* e o *Client secret* (o segredo não
+   aparece na tela), grava os dois **só no `.env` do Supabase** (`.runtime/supabase/.env`, chaves
+   `GOOGLE_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_SECRET`, que são os nomes do compose oficial do
+   Supabase), põe o override no `COMPOSE_FILE` dele, recria o `auth` e confere em
+   `/auth/v1/settings` que `external.google` virou `true`. No fim mostra o URI de redirecionamento.
+3. Teste pela tela: `/login` › *Entrar com Google*.
+
+Os valores não vão para o `.env` do CRM porque ele entra inteiro no contêiner do app (`env_file`).
+O `make backup` já leva o `.env` do Supabase (`supabase-env-*`).
+
+- **Desligar:** `make google-login DESLIGAR=1` (as credenciais ficam guardadas para religar).
+- **Sem pergunta** (automação): `GOOGLE_CLIENT_ID=… GOOGLE_SECRET=… make google-login`. Evite no
+  terminal interativo: o segredo fica no histórico do shell.
+- **Quem pode entrar** continua sendo decidido pelo modo de cadastro da instalação
+  (`/admin/cadastro`): com "só convite", o Google não cria conta para quem não foi convidado.
+- O `install-single-server.sh` do kit regrava o `COMPOSE_FILE` do Supabase. Por isso o
+  `make server-install`, o `make up` e o `make deploy` reaplicam o override sozinhos quando
+  `GOOGLE_ENABLED=true`.
+- Supabase Cloud: o `make google-login` recusa; ligue em *Authentication › Providers › Google*,
+  com o mesmo URI de redirecionamento que o painel mostrar.
 
 ## 5. Atualização (update)
 
@@ -458,6 +493,8 @@ A marca mora **no banco**, não na imagem. O `.env` é só a semente:
 | Serviços não sobem com bind em `/srv/...` | Pasta ausente ou dono errado | `make setup`; conferir `ls -ld /srv/appdata/anima-hub/*` |
 | Login não entra e o log do app mostra `TypeError: fetch failed` | `SUPABASE_SERVER_URL` ausente no `.env` (instalação anterior a esta correção) | Acrescentar `SUPABASE_SERVER_URL=http://supabase-envoy:8000` e `make up`. O `make health` acusa |
 | Build falha com `ERR_INVALID_CHAR` no header `authorization` | Quebra de linha ou espaço no arquivo do token | O `make build` já limpa; em versão antiga, regravar `.runtime/npm-token` numa linha só |
+| "O Google não está habilitado nesta instalação" ao clicar em *Entrar com Google* | Provedor desligado no GoTrue | `make google-login` (seção 4.4) |
+| Google responde `redirect_uri_mismatch` | URI de redirecionamento diferente no Google Cloud | Cadastrar exatamente `https://DOMAIN/auth/v1/callback` |
 | `/auth/v1` responde `502`, login não entra | Gateway do Supabase fora da rede do NPM (Supabase recriado) | `make supabase-proxy` |
 | `make deploy` recusa "mudanças não commitadas" | Arquivo do repositório editado no servidor | `git status`; o servidor não guarda mudança de código |
 | Depois de um update o app perdeu a cara Ânima | Rodaram o `update.sh` do upstream | `make update TAG=<versão>` ou `make rollback` (seção 5) |
@@ -525,6 +562,7 @@ os scripts do `pnpm` (desenvolvimento). Os alvos destrutivos pedem confirmação
 | `make setup` | Pastas `/srv`, volumes ligados a elas, rede do NPM, `.env` e arquivo do token |
 | `make server-install` | Primeira instalação pelo kit: Supabase no servidor, banco, segredos e dono |
 | `make supabase-proxy` | Liga o gateway do Supabase à rede do NPM |
+| `make google-login` | Liga o login com Google no Supabase do servidor (`DESLIGAR=1` desliga) |
 | `make tag TAG=2026.11.1` | Cria e envia a tag de versão do fork |
 | `make build TAG=…` | Constrói `anima-hub:<TAG>` no servidor (DS via secret) |
 | `make deploy TAG=…` | Backup → build → banco → pull (worker/scheduler) → `up -d` → saúde → rollback se falhar |
