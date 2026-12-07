@@ -10,6 +10,7 @@ description: "Erros comuns e o que fazer."
 | `next build` morre com `heap out of memory` | Heap de 4 GB (padrão do `Dockerfile`) | `--build-arg NODE_HEAP_MB=6144` e ~8 GB livres ([Imagem do app](/hub/producao/imagem)) |
 | Build da imagem falha com `401` ao instalar o DS | Token ausente ou vencido, ou o pacote não libera o repositório | Servidor: PAT válido em `.runtime/npm-token` (`make build` usa o arquivo). CI: liberar o acesso de Actions no pacote ([Imagem do app](/hub/producao/imagem)) |
 | Tela ilegível depois de um CSS personalizado | CSS do administrador sobrescrevendo tokens | Abrir a página com `?sem_css=1` para desligá-lo e corrigir em `/admin/marca` |
+| WhatsApp não mostra o QR (fica em "Preparando o código") ou cai com `Connection Failure` | `WAHA_IMAGE` num pin que o WhatsApp não aceita mais (o `2026.7.2` desde 30/11/2026) | Sync com a versão do upstream que sobe o pin e `make update`; ou `make supabase-sync` e `make up` ([Atualização](/hub/producao/atualizacao)) |
 | `network anima_proxymanager_shared_network declared as external, but could not be found` | O stack do NPM não criou a rede, ou ela tem outro nome | `docker network ls`; ajustar `PROXY_NETWORK_NAME` |
 | Domínio responde `502` depois de um deploy | `PROXY_NETWORK_APP_IP` diferente do IP do Proxy Host | Alinhar o `.env` com o Proxy Host do NPM |
 | `external volume "anima-hub_waha-data" not found` | `make setup` não rodou | `make setup` (cria os volumes ligados às pastas) |
