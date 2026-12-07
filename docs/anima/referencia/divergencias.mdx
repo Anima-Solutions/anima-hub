@@ -1,4 +1,7 @@
-# PATCHES — divergências do fork Ânima em relação ao upstream
+---
+title: "Divergências do upstream"
+description: "Cada arquivo do upstream que o fork altera, por quê, desde quando e como reaplicar depois de um sync."
+---
 
 Cada arquivo do upstream alterado pelo fork entra aqui. Depois de todo sync, percorra esta lista e
 confirme que cada patch continua aplicado.
@@ -10,7 +13,7 @@ no sync:
 |---|---|---|---|
 | `AGENTS.md` | 1ª linha: `> Fork Ânima: leia também [AGENTS.anima.md](AGENTS.anima.md) antes de qualquer tarefa.` | 2026-11-26 | Recolocar a linha no topo |
 | `CLAUDE.md` | 1ª linha: `@AGENTS.anima.md` | 2026-11-26 | Recolocar a linha no topo |
-| `README.md` | 1ª linha: banner apontando para `docs/anima/README.md` | 2026-11-26 | Recolocar a linha no topo |
+| `README.md` | 1ª linha: banner apontando para o Ânima Docs (`/team/hub`) e para `docs/anima/index.mdx` | 2026-11-26 | Recolocar a linha no topo |
 | `app/globals.css` — valores nos blocos `:root`, `[data-theme="light"]` e `[data-theme="dark"]` | Paleta, raios e sombras do DS | 2026-11-26 | `make ds-tokens` (🚧; hoje: `pnpm exec tsx scripts/anima/gerar-tokens-ds.ts && pnpm exec prettier --write lib/branding/regua-do-produto.ts`) |
 | `app/globals.css` — token `--font-texto` no `:root`, `--font-sans: var(--font-texto)` no `@theme inline` e `var(--font-inter)` no `font-family` do `body` | Fonte Inter. O `@theme` só aceita variável que exista no `:root` (vigiado por `tests/unit/tailwind-tokens.test.ts`), por isso o token intermediário | 2026-11-26 | Reaplicar as três linhas à mão (procure `font-atkinson` no `@theme` e no `body`) |
 | `app/layout.tsx` | Fonte Inter do pacote do DS (`--font-inter`) no `<html>`; tema escuro sem preferência salva (`THEME_INIT_SCRIPT` e `data-theme="dark"` no `<html>`) | 2026-11-26 | Reaplicar o bloco `const inter = localFont(...)`, a classe no `<html>` e o script |

@@ -1,0 +1,40 @@
+---
+title: "Comandos"
+description: "Todos os alvos do Makefile, a interface única do fork."
+---
+
+Interface única do fork: `Makefile` na raiz, que chama `scripts/anima/servidor.sh` (servidor) ou
+os scripts do `pnpm` (desenvolvimento). Os alvos destrutivos pedem confirmação, a menos que
+`YES=1`.
+
+| Alvo | O que faz |
+|---|---|
+| `make help` | Lista os alvos e a configuração em uso (padrão) |
+| `make install` | `pnpm install` com o token do DS (`NPM_TOKEN`) |
+| `make dev` | WAHA local (`docker compose up -d`) e `pnpm dev` |
+| `make check` | `make docs-lint`, `pnpm typecheck`, `pnpm lint`, `pnpm test:unit` |
+| `make e2e` | `pnpm test:e2e` |
+| `make docs-lint` | Confere `docs/anima` sem o Ânima Docs: frontmatter, MDX, `meta.json` e links ([Documentação](/hub/referencia/documentacao)) |
+| `make docs` / `docs-check` | Prévia e build do Ânima Docs com `docs/anima` local (precisa do `anima-docs-team` ao lado; `DOCS_TEAM_DIR=`) |
+| `make seeds-anima` | Organização real Ânima Hub a partir de `.runtime/anima.seed.json` ([Organização Ânima Hub](/hub/uso/organizacao-anima)) |
+| `make seeds-demo` | Organização de demonstração, local ou no servidor (`DEMONSTRADOR=`, `SENHA=`, `RECRIAR=1`, `EMAIL=`, `IA_PROVEDOR=`, `IA_MODELO=`; [Dados de demonstração](/hub/uso/demonstracao)) |
+| `make seeds-check` | Typecheck e testes dos seeds de demonstração |
+| `make ds-update` | Atualiza o DS, roda o gerador de tokens e `check` (major pede `ALLOW_MAJOR=1`) |
+| `make setup` | Pastas `/srv`, volumes ligados a elas, rede do NPM, `.env` e arquivo do token |
+| `make server-install` | Primeira instalação pelo kit: Supabase no servidor, banco, segredos e dono |
+| `make supabase-proxy` | Liga o gateway do Supabase à rede do NPM |
+| `make supabase-sync` | Leva ao Supabase o SMTP e o modo de cadastro da tela; confere crons e chaves |
+| `make google-login` | Liga o login com Google no Supabase do servidor (`DESLIGAR=1` desliga) |
+| `make tag TAG=2026.11.1` | Cria e envia a tag de versão do fork |
+| `make build TAG=…` | Constrói `anima-hub:<TAG>` no servidor (DS via secret) |
+| `make deploy TAG=…` | Backup → build → banco → pull (worker/scheduler) → `up -d` → saúde → rollback se falhar |
+| `make update TAG=…` | Igual ao deploy, registrando a versão anterior |
+| `make rollback` | Volta o app para a imagem anterior registrada |
+| `make up` / `down` / `restart [SERVICE=…]` | Stack com os quatro compose files |
+| `make down-v` | Derruba e apaga os volumes não externos (os de `/srv` ficam) |
+| `make ps` / `logs [SERVICE=…]` / `config` | Estado, logs e o compose combinado |
+| `make shell [SERVICE=app]` | Shell no contêiner |
+| `make health` | `healthcheck.sh` do kit e a sonda pública (`/` 200, `/app` 307) |
+| `make backup` / `restore FILE=…` | Backup em `/srv/backups/anima-hub/`; restore num banco vazio |
+| `make brand-emails` | Reaplica a marca nos e-mails de acesso |
+| `make sync-upstream TAG=vX.Y.Z` | Cria `sync/vX.Y.Z`, faz o merge da tag e atualiza `.anima-upstream` |

@@ -1,0 +1,37 @@
+---
+title: "Design system"
+description: "Pacote, versão em uso, como atualizar e como os tokens do DS chegam ao globals.css."
+---
+
+- **Pacote:** `@anima-solutions/design-system`, versão em uso: **2026.11.2** (✅ dependência do
+  projeto). O pacote pede Node ≥ 24 (`engines`); o projeto usa 22, e o pnpm só avisa.
+- **Atualizar:** `make ds-update`, que instala a última versão (exata), roda o gerador e depois
+  `make check`. Se o primeiro número da versão mudar, ele para e pede `ALLOW_MAJOR=1` (aprovação
+  antes, `AGENTS.anima.md` §10).
+- **Mapeamento de tokens (✅):** `scripts/anima/gerar-tokens-ds.ts` lê os `tokens/*.json` do pacote e
+  reescreve **só os valores** das propriedades que já existem nos blocos `:root`,
+  `[data-theme="light"]` e `[data-theme="dark"]` do `app/globals.css`. Depois regenera
+  `lib/branding/regua-do-produto.ts`. Os valores entram como hex literal, e não como `var()`; o
+  motivo e a tabela de derivações estão no [Divergências do upstream](/hub/referencia/divergencias).
+  ```bash
+  pnpm exec tsx scripts/anima/gerar-tokens-ds.ts            # aplica
+  pnpm exec prettier --write lib/branding/regua-do-produto.ts
+  pnpm exec tsx scripts/anima/gerar-tokens-ds.ts --conferir # exit 1 se o CSS divergir do pacote
+  ```
+- **Cor de destaque:** no escuro é o limão do DS (`#c5fe59`, texto preto). No claro, o limão sólido
+  não passa 4,5:1, então o destaque é o verde `#506f00` (texto branco). Ele é derivado do limão
+  com a escada de luminosidade do upstream, e é o primeiro grau que passa em todos os pisos que o
+  upstream mede.
+- **Raios:** botões e campos 12px (`--radius-sm`), cards e diálogos 28px (`--radius-lg`).
+- **Fonte:** Inter variável, servida do próprio pacote (`dist/fonts`) por `next/font/local`.
+- **Ícones:** Phosphor em `bold`, via `patches/@phosphor-icons__react@2.1.10.patch`: o padrão e o
+  `regular` declarado pelo upstream desenham bold. `fill` e `duotone` ficam como estão.
+- **Tema padrão:** escuro, quando o usuário nunca escolheu. "Sistema" continua seguindo o SO.
+- **Contraste:** os testes `lib/branding/contraste.ts`, `lib/channels/marca-do-canal.test.ts` e
+  `lib/aparencia/aparencia.test.ts` medem os tokens contra a WCAG. Se falharem, o token está
+  errado; o teste não se altera.
+- **MCP do Storybook (`anima-ds`):** use `docs-list` para descobrir os componentes e tokens e
+  `docs-show` para ver as propriedades. Nunca use nome de token ou propriedade que não esteja
+  documentado.
+- **O DS não tem algo de que precisamos?** Não crie token local. Registre o que falta e leve à
+  governança do DS.

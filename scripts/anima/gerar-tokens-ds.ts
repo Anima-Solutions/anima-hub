@@ -35,7 +35,7 @@
  * Ficam com o valor do upstream: cores de canal, cores de pessoa da agenda, overlay, movimento,
  * espaçamento, z-index e densidade. Este gerador não as toca. Exceção feita à mão no globals.css:
  * a framboesa (`--agenda-pessoa-8`) do tema claro, escurecida para 3:1 sobre o cartão do DS
- * (docs/anima/PATCHES.md).
+ * (docs/anima/referencia/divergencias.mdx).
  */
 
 import fs from "node:fs";

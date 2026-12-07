@@ -1,4 +1,4 @@
-# Fork Ânima — login com Google no Supabase do servidor (docs/anima/README.md §4.4).
+# Fork Ânima — login com Google no Supabase do servidor (docs/anima/producao/login-google.mdx).
 #
 # O compose oficial do Supabase (SUPABASE_REF do kit) traz as chaves do Google
 # COMENTADAS no serviço `auth`, e o override do kit

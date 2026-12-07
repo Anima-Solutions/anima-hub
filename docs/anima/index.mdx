@@ -1,0 +1,51 @@
+---
+title: "Visão geral"
+description: "O Ânima Hub: o DeskcommCRM com a identidade Ânima, o que muda e o que não muda."
+---
+
+Legenda de estado: ✅ existe e foi verificado · 🚧 planejado, ainda não existe no repositório ·
+❓ decisão pendente.
+
+O Ânima Hub é o [DeskcommCRM](https://github.com/melgarafael/DeskcommCRM) com a identidade visual
+da Ânima. O fork vive em `Anima-Solutions/anima-hub` e recebe o upstream por tags de release
+([Sync com o upstream](/hub/comecando/sync-upstream)).
+
+**Nível de customização atual: Nível 1 (tokens do design system).** Muda apenas a pele:
+
+| Muda | Não muda |
+|---|---|
+| Paleta clara e escura do DS mapeada nos tokens de `app/globals.css` | Componentes de `components/ui/` |
+| Tema escuro como padrão | Layout, telas, fluxos, textos e rotas |
+| Tipografia Inter (local) | Backend, API, banco e migrations |
+| Ícones Phosphor em peso bold | Worker, scheduler e integrações |
+| Raios e sombras do DS | |
+| Logo e nome Ânima Hub (pelo `/admin/marca`, no banco) | |
+
+**Estado em 2026-11-26:** Nível 1 aplicado e verificado na tela (PR #1; evidência em
+[Evidência visual](/hub/referencia/evidencia-nivel-1)). Operação do servidor pelo `Makefile`
+([Instalação](/hub/producao/instalacao), [Atualização](/hub/producao/atualizacao) e [Comandos](/hub/referencia/comandos)), ainda não exercitada num servidor real.
+
+**Decisões tomadas (2026-11-26):** imagem do app **construída no próprio servidor** (`make build`), sem
+registro; worker e scheduler
+com as imagens oficiais do upstream; Supabase self-hosted no mesmo servidor; tema escuro como
+padrão (com patch aprovado em `lib/theme.tsx`).
+
+**Ponto de partida do fork:** o commit `7ef344257` da `main` do upstream. Ele difere da **v1.126.0**
+só pelo corte da versão (`CHANGELOG.md` e `.changes/`, nenhum código), então a base registrada em
+`.anima-upstream` é `1.126.0`: é a versão das imagens de worker e scheduler.
+
+**Futuro:** está previsto um front próprio (Nível 4) sobre a API `/api/v1`. Por isso, o mapeamento
+de tokens é mantido como uma camada isolada e reaproveitável.
+
+## Onde está cada coisa
+
+| Seção | Para quê |
+| --- | --- |
+| Começando | [Pré-requisitos](/hub/comecando/requisitos), [ambiente local](/hub/comecando/local), [design system](/hub/comecando/design-system) e [sync com o upstream](/hub/comecando/sync-upstream) |
+| Uso | [Marca](/hub/uso/marca), [dados de demonstração](/hub/uso/demonstracao) e a [organização Ânima Hub](/hub/uso/organizacao-anima) |
+| Produção | [Estrutura no servidor](/hub/producao/servidor), [instalação](/hub/producao/instalacao), [imagem do app](/hub/producao/imagem), [atualização](/hub/producao/atualizacao) e [login com Google](/hub/producao/login-google) |
+| Referência | [Comandos](/hub/referencia/comandos), [solução de problemas](/hub/referencia/problemas), [divergências do upstream](/hub/referencia/divergencias), [evidência do Nível 1](/hub/referencia/evidencia-nivel-1) e [documentação](/hub/referencia/documentacao) |
+
+As regras para agentes de código ficam no `AGENTS.anima.md`, na raiz do repositório. A
+infraestrutura comum dos servidores (Nginx Proxy Manager, monitoramento) está na seção
+[Infraestrutura](/infra).

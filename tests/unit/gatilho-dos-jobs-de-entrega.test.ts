@@ -260,7 +260,7 @@ const GATILHO_ESPERADO: Record<string, { condicao: string | null; efeito: string
   },
 
   // --- e o que legitimamente tem interruptor -----------------------------------
-  // Fork Ânima: imagem do app com o design system Ânima (docs/anima/PATCHES.md)
+  // Fork Ânima: imagem do app com o design system Ânima (docs/anima/referencia/divergencias.mdx)
   "anima-imagem.yml::imagem": {
     condicao: null,
     efeito:

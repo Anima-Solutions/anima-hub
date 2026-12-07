@@ -182,7 +182,7 @@ cmd_server_install() {
   fi
   c_grn "✓ instalação base pronta. Próximo passo: make deploy TAG=<versão do fork>"
   [ "$(valor_do_env "$(dir_do_supabase)/.env" GOOGLE_ENABLED)" = "true" ] \
-    || c_dim "  Login com Google: make google-login (docs/anima/README.md §4.4)"
+    || c_dim "  Login com Google: make google-login (docs/anima/producao/login-google.mdx)"
 }
 
 SUPABASE_URL_INTERNA="http://supabase-envoy:8000"
@@ -425,7 +425,7 @@ sonda_publica() {
     return 0
   fi
   c_red "⛔ https://$DOMAIN: / → $raiz_codigo (esperado 200), /app → $app_codigo (esperado 307)"
-  c_red "  Confira o Proxy Host do NPM (docs/anima/README.md §4)."
+  c_red "  Confira o Proxy Host do NPM (docs/anima/producao/instalacao.mdx)."
   return 1
 }
 

@@ -1,0 +1,17 @@
+{
+  "title": "Ânima Hub",
+  "description": "O CRM da Ânima: fork do DeskcommCRM com a identidade visual Ânima, operado por make.",
+  "icon": "SquaresFour",
+  "root": true,
+  "catalog": {
+    "group": "app",
+    "tag": "Next.js · fork DeskcommCRM"
+  },
+  "pages": [
+    "index",
+    "comecando",
+    "uso",
+    "producao",
+    "referencia"
+  ]
+}
