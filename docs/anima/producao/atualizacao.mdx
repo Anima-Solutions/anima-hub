@@ -24,8 +24,9 @@ No servidor, `make update TAG=2026.12.1` (o mesmo fluxo do `make deploy`):
    e-mail, modo de cadastro e SMTP levados ao GoTrue, login com Google.
 5. Banco: aplica o `supabase/baseline.sql` da versão nova (`reaplicar_baseline` do kit, o mesmo do
    `update.sh`). Se não terminar limpo, para antes de trocar a imagem.
-6. Manutenção que o `update.sh` faz a cada versão: par VAPID (avisos no navegador), chave de cifra
-   dos segredos, cron do `event-log-drain` e remoção do cron do agente de atualização (abaixo).
+6. Manutenção que o `update.sh` faz a cada versão: pin do WAHA (abaixo), par VAPID (avisos no
+   navegador), chave de cifra dos segredos, cron do `event-log-drain` e remoção do cron do agente de
+   atualização (abaixo).
 7. Grava no `.env` o `APP_IMAGE` novo e, em `ANIMA_PREVIOUS_IMAGE` e `ANIMA_PREVIOUS_REF`, a imagem
    e o código anteriores.
 8. `pull` do worker e do scheduler (versão de `.anima-upstream`) e `up -d`.
@@ -50,3 +51,10 @@ do upstream e fica como está (trocar texto de tela está fora do Nível 1).
 
 O que o `update.sh` faz e o `make update` ainda **não** faz: preflight de espaço em disco e página
 de manutenção com o worker pausado enquanto o baseline roda.
+
+**Pin do WAHA.** O instalador grava no `.env` uma versão fixa do WAHA (`WAHA_IMAGE`). Quando o
+WhatsApp deixa de aceitar essa versão, o upstream sobe o pin e o `update.sh` troca o antigo. O
+`make update`, o `make deploy` e o `make supabase-sync` fazem só essa troca, com as funções do kit
+da versão que vai subir: o pin chega ao servidor junto com o sync, sem editar script. A troca vale
+apenas para os pins que o próprio kit gravou. WAHA Plus ou outra tag escolhida à mão ficam como
+estão. Depois do `make supabase-sync`, rode `make up` para recriar o WAHA.

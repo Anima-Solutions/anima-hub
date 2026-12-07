@@ -250,8 +250,26 @@ sincronizar_supabase() {
   cmd_supabase_proxy
 }
 
+# WAHA: o kit grava no .env um pin fixo e, quando o WhatsApp deixa de aceitar
+# esse pin (o 2026.7.2 desde 30/11/2026), o update.sh o troca em gravar_imagens.
+# Aqui só essa parte, com as funções do kit: elas sabem quais pins são antigos e
+# qual é o atual, então um sync que sobe o pin chega ao servidor sem mudar este
+# script. Tag escolhida pelo operador (WAHA Plus, outra versão) não é tocada.
+# O compose prefere o ambiente ao .env, por isso o export (gravar_env).
+atualizar_waha_do_kit() {
+  local atual novo
+  atual="$(valor_do_env .env WAHA_IMAGE)"
+  if waha_amd64_conhecido_em_arm "$(uname -m 2>/dev/null || true)" "$atual" \
+     || waha_pin_antigo_do_kit "$atual"; then
+    novo="$(imagem_waha_padrao_para_host)"
+    gravar_env WAHA_IMAGE "$novo"
+    c_ylw "  WAHA: ${atual:-padrão do compose} → $novo (pin antigo do kit)"
+  fi
+}
+
 # Chaves e crons que o update.sh confere a cada versão.
 manutencao_do_servidor() {
+  atualizar_waha_do_kit
   completar_par_vapid .env
   migrar_consentimento_de_telemetria .env
   ensure_encryption_key .env
@@ -263,7 +281,7 @@ cmd_supabase_sync() {
   entrar
   sincronizar_supabase
   manutencao_do_servidor
-  c_dim "  Se o .env do CRM mudou (VAPID, chave de cifra), make up recria o app com ele."
+  c_dim "  Se o .env do CRM mudou (VAPID, chave de cifra, imagem do WAHA), make up recria os serviços com ele."
 }
 
 # ── Login com Google (GoTrue do Supabase no servidor) ────────────────────────
@@ -509,6 +527,9 @@ cmd_deploy() {
   git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || die "A tag $TAG não existe no fork."
   [ -z "$(git status --porcelain --untracked-files=no)" ] || die "Há mudanças não commitadas no checkout; o deploy não as apaga."
   git -c advice.detachedHead=false checkout "$TAG"
+  # O kit em memória é o da versão anterior: as funções que decidem pin do
+  # WAHA, Supabase e crons têm de ser as da versão que vai subir.
+  carregar_kit
 
   step "Backup antes de mexer"
   cmd_backup
