@@ -1,0 +1,34 @@
+---
+title: "Organização Ânima Hub"
+description: "make seeds-anima: a organização real, a partir de um arquivo fora do git."
+---
+
+`make seeds-anima` deixa a organização **de verdade** pronta: identidade (nome, razão social,
+CNPJ, e-mail do encarregado de dados — que aparece no PDF de LGPD —, fuso e idioma), a equipe
+com papel, admin da plataforma e jornada de atendimento, e a IA (provedor e modelo padrão, teto
+mensal em "avisar", e opcionalmente agentes em **rascunho** e perguntas frequentes).
+
+Os dados vêm de um JSON **fora do git**, porque o repositório é público:
+
+```bash
+mkdir -p .runtime && cp scripts/anima/seeds/anima.seed.example.json .runtime/anima.seed.json
+chmod 600 .runtime/anima.seed.json   # preencha; o exemplo (e-mails @example.com) é recusado
+make seeds-anima                     # no servidor; local: make seeds-anima CONFIG=<arquivo>
+```
+
+Com o arquivo no lugar **antes** do `make server-install`, a instalação já termina com a
+organização pronta. O caminho é `ANIMA_SEED_FILE` no `.env`.
+
+Regras, para rodar quantas vezes precisar sem estragar nada:
+
+- **Qual organização.** A do `organizacao.slug`; se não existe, a **única** da instalação (a
+  que o `install.sh` criou com o dono) é adotada e renomeada; nenhuma, cria; mais de uma sem o
+  slug, para e pede o slug.
+- **Contas novas** nascem com senha provisória forte, mostrada **uma vez** no fim, e troca
+  obrigatória no primeiro acesso. **Contas existentes** entram com a senha que já têm — o seed
+  nunca vê nem muda senha. Conta que só existe na demonstração é recusada.
+- **O arquivo manda** na identidade da organização, no papel de cada pessoa e no par
+  provedor/modelo. Jornada, orçamento, agentes e perguntas só são **criados quando faltam**: o
+  que alguém mudou pela tela fica.
+- **Nunca revoga nem reativa**: quem saiu da equipe pela tela continua fora.
+- **Chave de IA** continua só pela tela (IA › Credenciais).

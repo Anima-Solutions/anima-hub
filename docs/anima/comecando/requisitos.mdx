@@ -1,0 +1,26 @@
+---
+title: "Pré-requisitos"
+description: "Node, pnpm, Docker e os dois tokens: o do pacote do design system e o do MCP do Storybook."
+---
+
+| Item | Versão / origem | Estado |
+|---|---|---|
+| Node | `22` (arquivo `.nvmrc`; use `nvm use`) | ✅ |
+| pnpm | `9.15.9` (`packageManager` do `package.json`; `corepack enable`) | ✅ |
+| Docker + Compose v2 | para o stack local e o servidor | ✅ |
+| Acesso ao pacote do DS | `@anima-solutions/design-system` no **GitHub Packages** (`npm.pkg.github.com`) | ✅ verificado: `2026.11.2` |
+| `NPM_TOKEN` | token do GitHub com `read:packages` na org `Anima-Solutions` | ✅ |
+| MCP do Storybook | servidor `anima-ds` → `https://designsystem.animahub.ai/mcp` | ✅ |
+| `ANIMA_DS_MCP_TOKEN` | Bearer do MCP. **Não** serve para o pacote npm | ✅ |
+
+> ⚠️ São dois tokens diferentes. Com o `ANIMA_DS_MCP_TOKEN`, o GitHub Packages responde `401`. O
+> pacote só aceita token do GitHub (`NPM_TOKEN`).
+
+## `.npmrc`
+
+O `.npmrc` do projeto tem somente:
+
+```ini
+@anima-solutions:registry=https://npm.pkg.github.com/
+//npm.pkg.github.com/:_authToken=${NPM_TOKEN}
+```

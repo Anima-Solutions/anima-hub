@@ -19,7 +19,7 @@ SHELL := /usr/bin/env bash
 SERVIDOR := bash scripts/anima/servidor.sh
 env_get = $(shell sed -n 's/^$(1)=//p' .env 2>/dev/null | tail -1)
 
-APP         := $(or $(call env_get,COMPOSE_PROJECT_NAME),deskcomm)
+APP         := $(or $(call env_get,COMPOSE_PROJECT_NAME),anima-hub)
 STACK_DIR   := $(or $(call env_get,STACK_DIR),/srv/stacks/$(APP))
 APPDATA_DIR := $(or $(call env_get,APPDATA_DIR),/srv/appdata/$(APP))
 STORAGE_DIR := $(or $(call env_get,STORAGE_DIR),/srv/storage/$(APP))
@@ -31,6 +31,7 @@ TAG     ?=
 SERVICE ?=
 FILE    ?=
 YES     ?= 0
+DOCS_TEAM_DIR ?= $(abspath ../anima-docs-team)
 export TAG SERVICE FILE YES
 
 # ── Ajuda ────────────────────────────────────────────────────────────────────
@@ -44,7 +45,7 @@ help: ## Lista os alvos
 
 # ── Desenvolvimento ──────────────────────────────────────────────────────────
 
-.PHONY: install dev check e2e ds-update seeds-check seeds-demo seeds-anima
+.PHONY: install dev check e2e ds-update seeds-check seeds-demo seeds-anima docs-lint docs docs-check
 install: ## Instala as dependências (pnpm, com o .npmrc do design system)
 	@[ -n "$${NPM_TOKEN:-$${NODE_AUTH_TOKEN:-}}" ] || { echo "✖ defina NPM_TOKEN (PAT com read:packages)"; exit 1; }
 	NPM_TOKEN="$${NPM_TOKEN:-$${NODE_AUTH_TOKEN:-}}" pnpm install
@@ -53,10 +54,21 @@ dev: ## Sobe o WAHA local e o Next em modo dev
 	docker compose up -d
 	pnpm dev
 
-check: ## Gates: typecheck, lint e testes unitários
+check: docs-lint ## Gates: docs, typecheck, lint e testes unitários
 	pnpm typecheck
 	pnpm lint
 	pnpm test:unit
+
+docs-lint: ## Confere docs/anima (frontmatter, MDX, meta.json, links) sem o Ânima Docs
+	node scripts/anima/conferir-docs.mjs
+
+docs: docs-lint ## Prévia da seção Ânima Hub no Ânima Docs (anima-docs-team ao lado; DOCS_TEAM_DIR=)
+	@[ -f "$(DOCS_TEAM_DIR)/sources.json" ] || { echo "✖ anima-docs-team não encontrado em $(DOCS_TEAM_DIR) (DOCS_TEAM_DIR=<pasta>)"; exit 1; }
+	$(MAKE) -C "$(DOCS_TEAM_DIR)" dev DOCS_SOURCES_LOCAL=hub=$(CURDIR)
+
+docs-check: docs-lint ## Build do Ânima Docs com docs/anima no lugar do download (sync + typecheck + build)
+	@[ -f "$(DOCS_TEAM_DIR)/sources.json" ] || { echo "✖ anima-docs-team não encontrado em $(DOCS_TEAM_DIR) (DOCS_TEAM_DIR=<pasta>)"; exit 1; }
+	$(MAKE) -C "$(DOCS_TEAM_DIR)" check DOCS_SOURCES_LOCAL=hub=$(CURDIR)
 
 e2e: ## Testes e2e (Playwright; precisa do app no ar)
 	pnpm test:e2e
@@ -91,12 +103,18 @@ ds-update: ## Atualiza o design system para a última versão e roda check
 
 # ── Servidor: instalação ─────────────────────────────────────────────────────
 
-.PHONY: setup server-install supabase-proxy
+.PHONY: setup server-install supabase-proxy supabase-sync google-login
 setup: ## Cria as pastas /srv, os volumes, confere a rede do NPM e cria o .env
 	$(SERVIDOR) setup
 
 server-install: ## Primeira instalação: Supabase no servidor, banco, segredos e dono (kit)
 	$(SERVIDOR) server-install
+
+google-login: ## Liga o login com Google no Supabase do servidor (pergunta Client ID e secret; DESLIGAR=1 desliga)
+	$(SERVIDOR) google-login
+
+supabase-sync: ## Leva ao Supabase o que mudou na tela (/admin/email, /admin/cadastro) e confere crons e chaves
+	$(SERVIDOR) supabase-sync
 
 supabase-proxy: ## Liga o gateway do Supabase à rede do NPM (/auth/v1, /rest/v1…)
 	$(SERVIDOR) supabase-proxy
@@ -173,7 +191,7 @@ sync-upstream: ## Cria sync/vX.Y.Z a partir da main e faz merge da tag (TAG=vX.Y
 	@echo "── Requer atenção entre v$(UPSTREAM) e $(TAG) (CHANGELOG.md) ──"
 	@git show "$(TAG):CHANGELOG.md" | awk '/^## \[?v?$(UPSTREAM)[] ]/{exit} /^### .*Requer atenção/{p=1} /^## /{v=$$0} p&&/^### /&&!/Requer atenção/{p=0} p{if(v!=pv){print "\n" v; pv=v} print}'
 	git switch -c "sync/$(TAG)" origin/main
-	git merge --no-ff --no-edit "$(TAG)" || { echo "✖ conflitos: resolva preservando a camada Ânima (docs/anima/PATCHES.md), depois: make sync-upstream-concluir TAG=$(TAG)"; exit 1; }
+	git merge --no-ff --no-edit "$(TAG)" || { echo "✖ conflitos: resolva preservando a camada Ânima (docs/anima/referencia/divergencias.mdx), depois: make sync-upstream-concluir TAG=$(TAG)"; exit 1; }
 	$(MAKE) sync-upstream-concluir TAG="$(TAG)"
 
 .PHONY: sync-upstream-concluir
@@ -181,4 +199,4 @@ sync-upstream-concluir: ## Depois do merge: grava a nova base em .anima-upstream
 	printf '%s\n' "$(patsubst v%,%,$(TAG))" > .anima-upstream
 	git add .anima-upstream
 	git commit -m "chore(anima): base do upstream em $(TAG)"
-	@echo "✓ sync/$(TAG) pronto. Agora: make check, make e2e, telas nos dois temas e PR (docs/anima/README.md §6)."
+	@echo "✓ sync/$(TAG) pronto. Agora: make check, make e2e, telas nos dois temas e PR (docs/anima/comecando/sync-upstream.mdx)."

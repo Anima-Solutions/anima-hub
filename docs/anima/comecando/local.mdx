@@ -1,0 +1,20 @@
+---
+title: "Ambiente local"
+description: "Clonar, instalar com o token do design system e subir o app na sua máquina."
+---
+
+```bash
+git clone git@github.com:Anima-Solutions/anima-hub.git
+cd anima-hub
+git remote add upstream https://github.com/melgarafael/DeskcommCRM.git
+git fetch upstream --tags
+
+export NPM_TOKEN=ghp_...            # read:packages; nunca commite
+nvm use && corepack enable
+cp .env.example .env.local          # preencha (ver README.md do upstream)
+make install                        # pnpm install com o token do DS
+make dev                            # docker compose up -d (WAHA) && pnpm dev
+```
+
+Para o stack local completo (Supabase local, app, worker, scheduler, WAHA e Redis), rode uma vez
+`./ubuntu-local-installer.sh` e depois use `pnpm local:up | local:down | local:status | local:logs`.

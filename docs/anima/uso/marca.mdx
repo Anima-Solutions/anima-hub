@@ -1,0 +1,30 @@
+---
+title: "Marca"
+description: "Nome, logo e e-mails de acesso: o que fica no banco, o que fica no .env e por que o tema é fixo."
+---
+
+A marca mora **no banco**, não na imagem. O `.env` é só a semente:
+
+- **Instalação:** `/admin/marca` (nome "Ânima Hub" e logo). Grava em `platform_branding`.
+  O campo de cor fica escondido: o tema é fixo (abaixo). Arquivos usados (entregáveis de marca,
+  pastas `[Ânima] Logo Soluções/PNG` e `[Ânima] Logo/PNG`; a tela só aceita PNG ou JPG de até 512 KB):
+
+  | Campo em `/admin/marca` | Arquivo |
+  |---|---|
+  | Nome do sistema | `Ânima Hub` |
+  | Logo | `[Ânima] Logo Soluções/PNG/Hub - Logotipo Preto@240.png` |
+  | Logo para o tema escuro | `[Ânima] Logo Soluções/PNG/Hub - Logotipo Branco@240.png` |
+  | Ícone do aplicativo e do navegador | `[Ânima] Logo/PNG/Simbolo Preto@512.png` (o Hub não tem símbolo próprio) |
+- **Organização:** Configurações › Marca (`/app/settings/marca`). Grava em
+  `organizations.settings.branding`.
+- **Semente no `.env`:** `APP_NAME`, `APP_LOGO_URL` e `APP_ACCENT_HEX`. Valem só até alguém salvar
+  pela tela, e servem de piso no rollback.
+- **E-mails de acesso** (criar conta e recuperar senha) são renderizados pelo Supabase Auth, fora
+  do app. Para aplicar a marca a eles: `make brand-emails`, que chama
+  `hostgator-setup-kit/marca-emails.sh` (lê o `.env`) e recria o `auth` do Supabase do servidor.
+- **Tema fixo** (`lib/anima/tema-fixo.ts`, `TEMA_FIXO = true`): nenhuma organização nem a
+  instalação troca a cor ou a aparência. A cor gravada no banco ou em `APP_ACCENT_HEX` é ignorada
+  na tela, nos e-mails e no ícone. A tela **Aparência** sai do menu e redireciona para Marca, e o
+  tema de extensão por organização não se aplica. Em `/admin/marca`, o seletor "Tema da plataforma"
+  também sai, e um tema de plataforma escolhido antes deixa de ser aplicado. Nome e logo continuam livres. Nada do banco é
+  apagado; com `TEMA_FIXO = false` volta o comportamento do upstream.

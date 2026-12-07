@@ -2,7 +2,7 @@ name: Imagem Ânima constrói?
 
 # Fork Ânima — portão de PR: a imagem do app (Dockerfile do fork, com o design
 # system privado) CONSTRÓI? Nada é publicado: a imagem de produção é construída
-# no próprio servidor (`make build`, docs/anima/README.md §4.2). O upstream tem
+# no próprio servidor (`make build`, docs/anima/producao/imagem.mdx). O upstream tem
 # este portão dentro do publish-image.yml, que fica desabilitado no fork.
 #
 # Segredo: o pacote @anima-solutions/design-system é privado (GitHub Packages).

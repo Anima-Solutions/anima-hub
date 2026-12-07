@@ -1,0 +1,25 @@
+# Fork Ânima — login com Google no Supabase do servidor (docs/anima/producao/login-google.mdx).
+#
+# O compose oficial do Supabase (SUPABASE_REF do kit) traz as chaves do Google
+# COMENTADAS no serviço `auth`, e o override do kit
+# (hostgator-setup-kit/supabase-single-server.override.yml) não as liga. Este
+# arquivo é copiado pelo `make google-login` para
+# .runtime/supabase/docker-compose.anima-google.yml e entra no COMPOSE_FILE do
+# .env do Supabase, depois dos arquivos do kit.
+#
+# Os nomes GOOGLE_ENABLED, GOOGLE_CLIENT_ID e GOOGLE_SECRET são os do próprio
+# compose oficial: se um dia o upstream do Supabase descomentar as linhas, o
+# valor continua o mesmo. Os valores moram SÓ no .env do Supabase, e não no
+# .env do CRM, que vai inteiro para dentro do app (env_file).
+#
+# O callback é o do GoTrue atrás do gateway: API_EXTERNAL_URL o kit grava como
+# https://DOMAIN/auth/v1, então o endereço autorizado no Google é
+# https://DOMAIN/auth/v1/callback.
+
+services:
+  auth:
+    environment:
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: "${GOOGLE_ENABLED:-false}"
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: "${GOOGLE_SECRET:-}"
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: "${API_EXTERNAL_URL}/callback"

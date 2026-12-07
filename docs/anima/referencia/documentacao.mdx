@@ -1,0 +1,67 @@
+---
+title: "Documentação"
+description: "Onde estas páginas moram, como escrever, conferir e publicar no Ânima Docs."
+---
+
+Esta seção segue o modelo da [Metodologia](/metodologia/documentacao): a documentação mora no
+repositório do app e muda **no mesmo PR que o código**. O build do Ânima Docs (`anima-docs-team`)
+baixa a pasta e a publica em **https://docs.animahub.ai/team/hub**.
+
+A diferença do fork: o `docs/` da raiz é do upstream (a documentação do DeskcommCRM) e não é
+publicado. **A seção Ânima Hub é a pasta `docs/anima/`**, declarada no `sources.json` do
+`anima-docs-team` com `"path": "docs/anima"`.
+
+## Onde escrever
+
+| Mudou | Página |
+| --- | --- |
+| Comando do `Makefile`, alvo novo | [Comandos](/hub/referencia/comandos) e a página do assunto |
+| Instalação, `.env.anima.example`, pastas, volumes | [Instalação](/hub/producao/instalacao), [Estrutura no servidor](/hub/producao/servidor) |
+| Fluxo de deploy, update, rollback | [Atualização](/hub/producao/atualizacao) |
+| Arquivo do upstream alterado pelo fork | [Divergências do upstream](/hub/referencia/divergencias) |
+| Erro novo com causa conhecida | [Solução de problemas](/hub/referencia/problemas) |
+| Versão do design system, tokens | [Design system](/hub/comecando/design-system) |
+
+Regra permanente para agentes vai para o `AGENTS.anima.md`, não para cá.
+
+## Regras do MDX
+
+As páginas são compiladas pelo Ânima Docs, sem acesso ao código do fork:
+
+- Toda página `.mdx` começa com frontmatter com `title` e `description`. Sem `title`, o build do
+  site cai. **Não crie `.md` nem `README.md` nesta pasta:** o site compila todo `.md`/`.mdx` como
+  página (inclusive na busca), e um README de GitHub vira página solta com links quebrados.
+- Só Markdown e os componentes padrão do Fumadocs (`Callout`, `Steps`/`Step`, `Tabs`/`Tab`), sem
+  `import`.
+- `<`, `{` e `}` só dentro de código. Fora dele, o MDX os lê como JSX e o build do site quebra:
+  escreva `` `<versão>` ``, não &lt;versão&gt; solto.
+- Links entre páginas pelo caminho do site, sem `/team`: `[Imagem do app](/hub/producao/imagem)`.
+  Para outra seção: `/infra/proxy`, `/metodologia/servidor`.
+- Página nova entra no `pages` do `meta.json` da pasta. Fora dele, ela não aparece no menu.
+- Imagens e arquivos de evidência (`evidencias/`) são copiados para o site, mas só o `.mdx` vira
+  página. Quem abre o repositório entra pelo banner do `README.md` da raiz, que aponta para o site
+  e para o `index.mdx`.
+
+## Conferir
+
+```bash
+make docs-lint     # rápido, sem dependências: frontmatter, <, { e }, meta.json e links /hub/...
+make docs          # prévia no Ânima Docs, com esta pasta no lugar do download
+make docs-check    # sync + typecheck + build do Ânima Docs com esta pasta
+```
+
+O `make docs-lint` também roda no `make check`. O `make docs` e o `make docs-check` chamam o
+`make dev` e o `make check` do `anima-docs-team` com `DOCS_SOURCES_LOCAL=hub=<este repositório>`.
+Eles precisam de:
+
+- o `anima-docs-team` clonado ao lado (`../anima-docs-team`; outro lugar com `DOCS_TEAM_DIR=`), num
+  checkout cujo `sources.json` já tenha a seção `hub`;
+- o `DOCS_SOURCES_TOKEN` no `.env` dele, porque as outras seções (Metodologia, Infraestrutura)
+  continuam vindo do GitHub. A pasta local do fork não precisa de token.
+
+## Publicar
+
+O site publica o que está na `main` do fork. Depois do merge, o Ânima Docs só mostra a mudança no
+próximo `make deploy` dele: o disparo automático ainda não existe (ver
+[Seções de outros repositórios](/site/fontes)). O token do build (`DOCS_SOURCES_TOKEN`) precisa ter
+leitura no `anima-hub`.

@@ -1,0 +1,40 @@
+---
+title: "Estrutura no servidor"
+description: "Pastas em /srv, volumes, contêineres e o nome anima-hub."
+---
+
+Nome do app = `COMPOSE_PROJECT_NAME` = **`anima-hub`**. Todos os caminhos, a rede e os nomes vêm do
+`.env`, com padrão no [`.env.anima.example`](../../.env.anima.example).
+
+| Pasta | Conteúdo |
+|---|---|
+| `/srv/stacks/anima-hub/` | Checkout do fork: compose files, `Makefile`, `.env`, `.runtime/` (Supabase, token do DS, credenciais iniciais) |
+| `/srv/storage/anima-hub/` | Arquivos: mídias do WAHA (`waha-media/`) |
+| `/srv/appdata/anima-hub/<serviço>/` | Dados de cada serviço que não são arquivo |
+| `/srv/backups/anima-hub/` | Backups: `db-*.sql.gz`, `waha-*.tgz`, `storage-*.tgz`, `env-*`, `supabase-env-*` |
+
+Mapa de volumes. Os nomes vêm do `docker-compose.prod.yml` do upstream; o `make setup` cria cada um
+como volume local com bind para a pasta (`<projeto>_<volume>`), e o `docker-compose.anima.yml` os
+declara `external`. Assim o compose com o override e os scripts do kit (que rodam sem ele) usam os
+mesmos dados.
+
+| Volume | Pasta |
+|---|---|
+| `waha-data` (sessões pareadas) | `/srv/appdata/anima-hub/waha/sessions` |
+| `waha-media` | `/srv/storage/anima-hub/waha-media` |
+| `wacalls-data` (perfil `voz`) | `/srv/appdata/anima-hub/wacalls` |
+| `asterisk-data`, `asterisk-logs` (perfil `telefonia`) | `/srv/appdata/anima-hub/asterisk/{data,logs}` |
+| `redis` | sem volume: a fila é efêmera de propósito no upstream |
+| `caddy-data`, `caddy-config` | não usados (o Caddy não sobe com o NPM) |
+| Supabase (Postgres e Storage) | em `.runtime/supabase/volumes/` ([Supabase self-hosted](/hub/producao/instalacao#supabase-self-hosted)) |
+
+Containers: `container_name: ${COMPOSE_PROJECT_NAME}-<serviço>` (`anima-hub-app`, `anima-hub-worker`,
+`anima-hub-waha`…). O Supabase é o projeto `anima-hub-supabase`, e o gateway dele entra na rede do
+NPM como `anima-hub-supabase-gw`.
+
+**Instalação feita com o nome antigo (`deskcomm`, até 2026-12-07).** Ela continua funcionando com
+esse nome: o `.env` dela grava `COMPOSE_PROJECT_NAME=deskcomm` e os caminhos `/srv/.../deskcomm`, e
+o padrão novo só vale para `make setup` sem `.env`. Não troque o nome editando o `.env`: o projeto
+do Supabase, a rede privada (`<nome>_supabase`), os volumes e as pastas levam o nome, e a instalação
+deixaria de se encontrar. Para uma instalação de teste, o caminho é reinstalar do zero em
+`/srv/stacks/anima-hub` ([Instalação](/hub/producao/instalacao)) e, com a nova no ar, desligar a antiga.

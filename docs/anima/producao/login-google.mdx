@@ -1,0 +1,34 @@
+---
+title: "Login com Google"
+description: "make google-login: o provedor Google no Supabase do servidor."
+---
+
+O botão "Entrar com Google" do login só funciona quando o provedor Google está ligado no GoTrue (o
+serviço de login do Supabase). No Supabase do servidor isso não tem tela: é variável de ambiente, e
+o kit do upstream não a liga. O fork liga por um override próprio,
+`scripts/anima/supabase-google.override.yml`, sem mexer no kit.
+
+1. **Google Cloud Console** › *APIs e serviços* › *Credenciais* › *Criar credenciais* ›
+   *ID do cliente OAuth*, tipo **Aplicativo da Web**. Em *URIs de redirecionamento autorizados*,
+   coloque `https://DOMAIN/auth/v1/callback` (o `DOMAIN` do `.env`). A *tela de consentimento OAuth*
+   precisa estar configurada; para usuários de fora da organização Google, publique-a.
+2. No servidor, `make google-login`. Ele pergunta o *Client ID* e o *Client secret* (o segredo não
+   aparece na tela), grava os dois **só no `.env` do Supabase** (`.runtime/supabase/.env`, chaves
+   `GOOGLE_ENABLED`, `GOOGLE_CLIENT_ID`, `GOOGLE_SECRET`, que são os nomes do compose oficial do
+   Supabase), põe o override no `COMPOSE_FILE` dele, recria o `auth` e confere em
+   `/auth/v1/settings` que `external.google` virou `true`. No fim mostra o URI de redirecionamento.
+3. Teste pela tela: `/login` › *Entrar com Google*.
+
+Os valores não vão para o `.env` do CRM porque ele entra inteiro no contêiner do app (`env_file`).
+O `make backup` já leva o `.env` do Supabase (`supabase-env-*`).
+
+- **Desligar:** `make google-login DESLIGAR=1` (as credenciais ficam guardadas para religar).
+- **Sem pergunta** (automação): `GOOGLE_CLIENT_ID=… GOOGLE_SECRET=… make google-login`. Evite no
+  terminal interativo: o segredo fica no histórico do shell.
+- **Quem pode entrar** continua sendo decidido pelo modo de cadastro da instalação
+  (`/admin/cadastro`): com "só convite", o Google não cria conta para quem não foi convidado.
+- O `install-single-server.sh` do kit regrava o `COMPOSE_FILE` do Supabase. Por isso o
+  `make server-install`, o `make up` e o `make deploy` reaplicam o override sozinhos quando
+  `GOOGLE_ENABLED=true`.
+- Supabase Cloud: o `make google-login` recusa; ligue em *Authentication › Providers › Google*,
+  com o mesmo URI de redirecionamento que o painel mostrar.
