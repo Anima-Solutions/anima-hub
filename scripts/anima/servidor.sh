@@ -324,12 +324,15 @@ reaplicar_google() {
 
 # O que o GoTrue responde em /auth/v1/settings (external.google), pelo gateway
 # em loopback: é a mesma pergunta que o app faz antes do redirect.
+# Logo depois de recriado, o gateway responde 502/503 por alguns segundos: o
+# curl -f sai com 22 e, com pipefail + set -e, derrubava o google-login na
+# primeira volta da espera. Sem resposta = vazio, e o laço tenta de novo.
 google_no_gotrue() {
-  local porta
+  local porta corpo
   porta="$(valor_do_env "$(dir_do_supabase)/.env" API_GW_HTTP_PORT)"
-  curl -fsS --max-time 10 -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" \
-    "http://127.0.0.1:${porta:-8000}/auth/v1/settings" 2>/dev/null \
-    | sed -n 's/.*"google":\(true\|false\).*/\1/p'
+  corpo="$(curl -fsS --max-time 10 -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" \
+    "http://127.0.0.1:${porta:-8000}/auth/v1/settings" 2>/dev/null)" || return 0
+  printf '%s' "$corpo" | sed -n 's/.*"google":\(true\|false\).*/\1/p'
 }
 
 cmd_google_login() {

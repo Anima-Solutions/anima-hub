@@ -81,6 +81,23 @@ pela imagem Ânima.
 | `/auth/v1`, `/rest/v1`, `/realtime/v1`, `/storage/v1`, `/functions/v1`, `/graphql/v1` | `http://anima-hub-supabase-gw:8000` |
 | `/api/v1/webhooks/waha` | nenhum: aba *Advanced* da location com `return 403;` |
 
+Na aba *Advanced* do **Proxy Host** (vale para todas as locations):
+
+```nginx
+proxy_buffer_size 128k;
+proxy_buffers 4 256k;
+proxy_busy_buffers_size 256k;
+proxy_connect_timeout 900;
+proxy_send_timeout 900;
+proxy_read_timeout 900;
+```
+
+Os buffers são para os cabeçalhos de resposta: a volta do login com Google (`/auth/callback`) grava
+a sessão em vários `Set-Cookie`, maiores que os 4–8 KB padrão do Nginx, e sem isto o NPM responde
+`502` (no log dele: `upstream sent too big header`). Os 900 s são do runner do agente de IA, que
+pode levar minutos numa requisição. São os mesmos valores do runbook do upstream para o CloudPanel
+(`docs/runbooks/cloudpanel.md`), que também é Nginx.
+
 O 403 reproduz o `Caddyfile.single-server` do kit: o webhook global do WAHA só pode chegar pela
 rede interna. O gateway do Supabase entra na rede do NPM pelo `make supabase-proxy` (o `up` e o
 `deploy` o repetem, porque recriar o Supabase desfaz a ligação).
