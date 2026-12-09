@@ -19,6 +19,8 @@ description: "Erros comuns e o que fazer."
 | Build falha com `ERR_INVALID_CHAR` no header `authorization` | Quebra de linha ou espaço no arquivo do token | O `make build` já limpa; em versão antiga, regravar `.runtime/npm-token` numa linha só |
 | "O Google não está habilitado nesta instalação" ao clicar em *Entrar com Google* | Provedor desligado no GoTrue | `make google-login` ([Login com Google](/hub/producao/login-google)) |
 | Google responde `redirect_uri_mismatch` | URI de redirecionamento diferente no Google Cloud | Cadastrar exatamente `https://DOMAIN/auth/v1/callback` |
+| `502` em `/auth/callback?code=…` depois do Google | Cabeçalhos da sessão maiores que o buffer do Nginx do NPM (`upstream sent too big header` no log do NPM) | Aba *Advanced* do Proxy Host com os buffers de [Instalação](/hub/producao/instalacao) |
+| `make google-login` sai com `Error 22` na primeira vez e passa na segunda | O GoTrue ainda subia quando o script perguntou (corrigido no fork) | Atualizar o checkout; enquanto isso, rodar de novo |
 | `/auth/v1` responde `502`, login não entra | Gateway do Supabase fora da rede do NPM (Supabase recriado) | `make supabase-proxy` |
 | `make deploy` recusa "mudanças não commitadas" | Arquivo do repositório editado no servidor | `git status`; o servidor não guarda mudança de código |
 | `/admin/sistema` oferece "Atualizar agora" | O cron do agente de atualização do kit ainda está no crontab | `make supabase-sync` (tira a linha). Não clique: o botão roda o `update.sh` do upstream |
