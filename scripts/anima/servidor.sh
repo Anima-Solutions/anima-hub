@@ -62,8 +62,8 @@ confirmar() {
 versao_base() { tr -d '[:space:]' < "$RAIZ/.anima-upstream"; }
 
 exigir_tag() {
-  [ -n "${TAG:-}" ] || die "Informe a versão: TAG=AAAA.MM.N (ex.: TAG=2026.11.1)."
-  [[ "$TAG" =~ ^[0-9]{4}\.[0-9]{1,2}\.[0-9]+$ ]] || die "TAG '$TAG' fora do formato ANO.MES.SEQUENCIAL (ex.: 2026.11.1)."
+  [ -n "${TAG:-}" ] || die "Informe a versão: TAG=AAAA.MM.NN (ex.: TAG=2026.12.01)."
+  [[ "$TAG" =~ ^[0-9]{4}\.[0-9]{1,2}\.[0-9]+$ ]] || die "TAG '$TAG' fora do formato ANO.MM.NN (ex.: 2026.12.01)."
 }
 
 gravar_env() { set_env_var "$RAIZ/.env" "$1" "$2"; export "$1=$2"; }

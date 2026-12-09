@@ -25,7 +25,7 @@ os scripts do `pnpm` (desenvolvimento). Os alvos destrutivos pedem confirmação
 | `make supabase-proxy` | Liga o gateway do Supabase à rede do NPM |
 | `make supabase-sync` | Leva ao Supabase o SMTP e o modo de cadastro da tela; confere crons e chaves |
 | `make google-login` | Liga o login com Google no Supabase do servidor (`DESLIGAR=1` desliga) |
-| `make tag TAG=2026.11.1` | Cria e envia a tag de versão do fork |
+| `make tag TAG=2026.12.01` | Cria e envia a tag de versão do fork |
 | `make build TAG=…` | Constrói `anima-hub:<TAG>` no servidor (DS via secret) |
 | `make deploy TAG=…` | Backup → build → banco → pull (worker/scheduler) → `up -d` → saúde → rollback se falhar |
 | `make update TAG=…` | Igual ao deploy, registrando a versão anterior |

@@ -6,7 +6,7 @@
 # Makefile não faz `include .env`: segredos com `$` seriam expandidos pelo make.
 #
 # Variáveis de linha de comando:
-#   TAG=2026.11.1   versão do fork (ANO.MES.SEQUENCIAL) em build/deploy/update/tag
+#   TAG=2026.12.01  versão do fork (ANO.MM.NN, sequencial com duas casas) em build/deploy/update/tag
 #   TAG=v1.127.0    tag do upstream em sync-upstream
 #   SERVICE=app     serviço em logs/shell/restart
 #   FILE=...        dump do banco em restore
@@ -122,8 +122,8 @@ supabase-proxy: ## Liga o gateway do Supabase à rede do NPM (/auth/v1, /rest/v1
 # ── Servidor: versão ─────────────────────────────────────────────────────────
 
 .PHONY: tag build deploy update rollback
-tag: ## Cria e envia a tag de versão do fork no commit atual (TAG=2026.11.1)
-	@[[ "$(TAG)" =~ ^[0-9]{4}\.[0-9]{1,2}\.[0-9]+$$ ]] || { echo "✖ TAG=ANO.MES.SEQUENCIAL (ex.: 2026.11.1)"; exit 1; }
+tag: ## Cria e envia a tag de versão do fork no commit atual (TAG=2026.12.01)
+	@[[ "$(TAG)" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]{2}$$ ]] || { echo "✖ TAG=ANO.MM.NN, sequencial com duas casas (ex.: 2026.12.01)"; exit 1; }
 	@[ -z "$$(git status --porcelain --untracked-files=no)" ] || { echo "✖ há mudanças não commitadas"; exit 1; }
 	git tag -a "$(TAG)" -m "Ânima Hub $(TAG) (base upstream $(UPSTREAM))"
 	git push origin "$(TAG)"
