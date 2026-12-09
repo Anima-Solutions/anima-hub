@@ -1,0 +1,43 @@
+---
+title: "Homologação"
+description: "Uma segunda instância (homologação) no mesmo servidor da produção."
+---
+
+A homologação é uma instalação inteira à parte, com Supabase, banco, WAHA e Redis próprios, no
+mesmo servidor da produção. Quase tudo já fica separado pelo `COMPOSE_PROJECT_NAME`: os nomes dos
+contêineres, a rede interna do Supabase e as pastas em `/srv`. A porta do gateway e o IP do app,
+porém, são do servidor: precisam de um valor diferente do da produção, como o projeto e o domínio:
+
+| Variável no `.env` | Produção | Homologação | Por quê |
+|---|---|---|---|
+| `COMPOSE_PROJECT_NAME` | `anima-hub` | `anima-hub-homolog` | separa contêineres, rede interna e pastas `/srv/*/anima-hub-homolog` |
+| `API_GW_HTTP_PORT` | `8000` (padrão) | `8001` | porta do gateway do Supabase em `127.0.0.1`; repetida, o Docker recusa com `port is already allocated` |
+| `PROXY_NETWORK_APP_IP` | `172.18.0.50` | outro IP livre, ex. `172.18.0.51` | IP fixo do app na rede do NPM |
+| `DOMAIN` | domínio da produção | um subdomínio próprio | um host no NPM para cada instância |
+
+O `make server-install` confere a porta e o IP antes de chamar o instalador e para com a variável
+a corrigir se algum deles já for de outra instância.
+
+## Instalar
+
+```bash
+git clone https://github.com/Anima-Solutions/anima-hub.git /srv/stacks/anima-hub-homolog
+cd /srv/stacks/anima-hub-homolog
+make setup                     # cria o .env a partir do .env.anima.example
+# no .env: as quatro variáveis da tabela acima
+make server-install
+make deploy TAG=2026.12.01
+```
+
+No NPM, o host da homologação aponta para o IP do app dela (`PROXY_NETWORK_APP_IP`), porta 3000, e
+os caminhos do Supabase para `anima-hub-homolog-supabase-gw:8000`, como na
+[Instalação](/hub/producao/instalacao).
+
+## Se o server-install já falhou na porta
+
+O instalador para no meio, depois de criar o `.env` do Supabase. Basta gravar
+`API_GW_HTTP_PORT=8001` no `.env` da homologação e rodar `make server-install` de novo: o kit leva
+a porta para o `.env` do Supabase, recria o gateway e grava `SUPABASE_INTERNAL_URL` com ela.
+
+Recursos: são duas pilhas completas. Some os números medidos em
+[Instalação](/hub/producao/instalacao) antes de subir a segunda.
