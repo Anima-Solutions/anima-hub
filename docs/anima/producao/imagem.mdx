@@ -8,11 +8,11 @@ em registro nenhum (decidido em 2026-11-26). O CI só prova, em todo PR, que ela
 (`.github/workflows/anima-imagem.yml`, sem publicar).
 
 ```bash
-make build TAG=2026.11.1    # exige o checkout na tag; ALLOW_DIRTY=1 constrói o que estiver aqui
+make build TAG=2026.12.01    # exige o checkout na tag; ALLOW_DIRTY=1 constrói o que estiver aqui
 # equivale a:
 docker build --secret id=npm_token,src=.runtime/npm-token \
-  --build-arg APP_VERSION=2026.11.1 --build-arg NODE_HEAP_MB=6144 \
-  -t anima-hub:2026.11.1 .
+  --build-arg APP_VERSION=2026.12.01 --build-arg NODE_HEAP_MB=6144 \
+  -t anima-hub:2026.12.01 .
 ```
 
 - **Token no servidor:** PAT do GitHub só com `read:packages`, no arquivo `NPM_TOKEN_FILE`

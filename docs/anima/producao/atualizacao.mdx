@@ -12,10 +12,10 @@ Lançar uma versão (na máquina de quem desenvolve, com a `main` do fork aprova
 
 ```bash
 git switch main && git pull
-make tag TAG=2026.12.1     # tag anotada no commit atual + push
+make tag TAG=2026.12.01    # tag anotada no commit atual + push
 ```
 
-No servidor, `make update TAG=2026.12.1` (o mesmo fluxo do `make deploy`):
+No servidor, `make update TAG=2026.12.01` (o mesmo fluxo do `make deploy`):
 
 1. `git fetch --tags` e checkout da tag (recusa se o checkout tiver mudança não commitada).
 2. Backup (`make backup`): banco, sessões do WhatsApp, anexos do Storage e os dois `.env`.
