@@ -162,6 +162,8 @@ cmd_server_install() {
   # instalador faz o app nascer já com ela (o install.sh preserva o que não é dele).
   gravar_supabase_server_url
 
+  conferir_outra_instancia
+
   step "Instalador do kit (Supabase no servidor + CRM)"
   REVERSE_PROXY=npm bash "$KIT_DIR/install-single-server.sh" --domain "$DOMAIN"
 
@@ -183,6 +185,26 @@ cmd_server_install() {
   c_grn "✓ instalação base pronta. Próximo passo: make deploy TAG=<versão do fork>"
   [ "$(valor_do_env "$(dir_do_supabase)/.env" GOOGLE_ENABLED)" = "true" ] \
     || c_dim "  Login com Google: make google-login (docs/anima/producao/login-google.mdx)"
+}
+
+# Segunda instância no mesmo servidor (homologação ao lado da produção): tudo
+# o mais já sai separado pelo COMPOSE_PROJECT_NAME (contêineres, rede interna
+# do Supabase, pastas em /srv). Sobram duas coisas que são do SERVIDOR, não do
+# projeto: a porta do gateway do Supabase no host e o IP do app na rede do NPM.
+# Repetidas, o Docker recusa ("port is already allocated") no meio do
+# instalador, ou o app de uma instância derruba o da outra.
+conferir_outra_instancia() {
+  local porta="${API_GW_HTTP_PORT:-8000}" ip="${PROXY_NETWORK_APP_IP:-}" dono
+  dono="$(docker ps --filter "publish=$porta" --format '{{.Label "com.docker.compose.project"}} {{.Names}}' \
+          | awk -v p="$(projeto_do_supabase)" '$1 != p {print $2}' | head -1)"
+  [ -z "$dono" ] || die "A porta $porta do gateway do Supabase já é de $dono (outra instância?).
+  Grave no .env uma porta livre, por exemplo: API_GW_HTTP_PORT=8001 — e rode de novo."
+  [ -n "$ip" ] || return 0
+  dono="$(docker network inspect "$PROXY_NETWORK_NAME" \
+            --format '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}' 2>/dev/null \
+          | awk -v ip="$ip" -v eu="${COMPOSE_PROJECT_NAME}-app" '$2 ~ "^"ip"/" && $1 != eu {print $1}' | head -1)"
+  [ -z "$dono" ] || die "O IP $ip na rede $PROXY_NETWORK_NAME já é de $dono.
+  Grave no .env outro IP livre da sub-rede em PROXY_NETWORK_APP_IP e rode de novo."
 }
 
 SUPABASE_URL_INTERNA="http://supabase-envoy:8000"
